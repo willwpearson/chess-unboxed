@@ -8,9 +8,9 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { api, EndlessSession } from '@/lib/api';
+import { api } from '@/lib/api';
 import { usePlayer } from '@/hooks';
-import { Trophy, Zap, TrendingUp, Users, RefreshCw } from 'lucide-react';
+import { Trophy, Zap, RefreshCw } from 'lucide-react';
 
 interface StatsEntry {
   id: string;

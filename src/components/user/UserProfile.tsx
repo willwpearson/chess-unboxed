@@ -137,7 +137,7 @@ function calculateWinRate(wins: number, totalGames: number): number {
   return Math.round((wins / totalGames) * 100);
 }
 
-export function UserProfile({ user, isOwnProfile = false, className = '' }: UserProfileProps) {
+export function UserProfile({ user, className = '' }: UserProfileProps) {
   const winRate = calculateWinRate(user.wins, user.total_games);
   const isOnline = new Date().getTime() - new Date(user.last_seen).getTime() < 5 * 60 * 1000; // 5 minutes
 

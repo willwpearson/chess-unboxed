@@ -10,7 +10,6 @@ import {
   GameState, 
   GameMode, 
   GameVariant, 
-  GameStatus, 
   GameResult, 
   GameEndReason,
   Player, 
@@ -21,7 +20,6 @@ import {
   ChessPiece,
   PieceType,
   TimeControl,
-  BotConfig,
   BotDifficulty
 } from '@/types/game';
 
@@ -128,7 +126,7 @@ export class GameManager {
     if (fen) {
       try {
         chess.load(fen);
-      } catch (error) {
+      } catch {
         console.warn('Invalid FEN, using default position');
       }
     }

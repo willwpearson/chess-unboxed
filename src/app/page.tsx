@@ -10,21 +10,7 @@ import { ChessBoard } from '@/components/game/ChessBoard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { LoadingSpinner } from '@/components/ui/Loading';
-import { Zap, Bot, Infinity, UserPlus, Gamepad2, UserCheck, Play, Sparkles } from 'lucide-react';
-
-type GameMode = 'unboxed';
-
-interface GameModeConfig {
-  id: GameMode;
-  title: string;
-  shortDescription: string;
-  fullDescription: string;
-  icon: any;
-  color: string;
-  gradient: string;
-  features: string[];
-  difficulty: string;
-}
+import { Bot, Infinity, UserPlus, Gamepad2, UserCheck, Play, Sparkles } from 'lucide-react';
 
 export default function HomePage() {
   const [guestLoading, setGuestLoading] = useState(false);
@@ -160,7 +146,7 @@ export default function HomePage() {
               <Card className="p-6 text-center">
                 <Sparkles size={40} className="mx-auto mb-4 text-accent-primary" />
                 <h4 className="font-bold text-fg mb-2">Unique Tactical Patterns</h4>
-                <p className="text-sm text-fg-secondary">Discover strategies that don't exist in traditional chess</p>
+                <p className="text-sm text-fg-secondary">Discover strategies that don&apos;t exist in traditional chess</p>
               </Card>
               <Card className="p-6 text-center">
                 <Bot size={40} className="mx-auto mb-4 text-accent-primary" />

@@ -6,9 +6,12 @@ Single Next.js app (monorepo — UI and API routes together), hosted on Vercel. 
 
 ## Game rules (Chess Unboxed)
 
+- The authoritative rules are in `docs/WRAP_RULES.md`; the engine must match it. Change the spec and the engine together.
 - The board wraps **left↔right only** (files a and h are adjacent). Ranks never wrap — this is intentional, not a missing feature.
-- Rooks and queens may slide along a rank either way round (short way or long way across the edge) when that path is clear. The engine currently only allows the shorter path; that is a known gap, not the intended rule.
-- Castling, en passant and draw rules other than stalemate are not yet implemented for the wrap board, and `WraparoundChessEngine.fen()` does not reflect the real board — games are reconstructed by replaying `games.moves` (`src/lib/server/gameSession.ts`).
+- Rooks and queens slide along a rank either way round (short or long way across the edge), stopping before their own square.
+- The rules core is `src/lib/wrapBoard.ts` (pure, no logging; owns board, turn, castling, en passant, clocks). `WraparoundChessEngine` (`src/lib/chessEngine.ts`) wraps it; its standard mode delegates to chess.js and is only used to test whether a puzzle depends on the wrap.
+- Games are still reconstructed by replaying `games.moves` (`src/lib/server/gameSession.ts`) so threefold repetition has the full history.
+- `wrapBoard.test.ts` holds hand-verified move counts and frozen perft snapshots. A perft change means move generation changed — explain it, don't just update the number.
 
 ## Priorities
 
@@ -20,7 +23,8 @@ These apply to every change, not just ones that look "frontend" or "security-sen
    - Never trust client-submitted game state for move legality, ELO, or match results — validate authoritatively server-side (`WraparoundChessEngine` via `src/lib/server`).
    - Keep secrets in environment variables (`.env.local`, never committed); check `.env.example` when adding a new required variable.
    - Auth/session logic changes should be treated as high-risk: re-check token handling, password hashing, and authorization checks on every route touched.
-3. **Testing** — Vitest + Testing Library (jsdom) is configured (`vitest.config.mts`, `vitest.setup.ts`). Run `npm run test:run` (or `npm run test:coverage`). Tests live next to the module as `*.test.ts(x)`; API route tests mock Supabase with `src/lib/supabase.test-utils.ts`. There is no e2e runner (Playwright) or CI pipeline yet.
+3. **Testing** — Vitest + Testing Library (jsdom) is configured (`vitest.config.mts`, `vitest.setup.ts`). Run `npm run test:run` (or `npm run test:coverage`). Tests live next to the module as `*.test.ts(x)`; API route tests mock Supabase with `src/lib/supabase.test-utils.ts`. There is no e2e runner (Playwright) yet.
+4. **CI** — `.github/workflows/ci.yml` runs `npm run lint` (ESLint CLI, legacy `.eslintrc.json`), `npm run type-check`, `npm run test:run` and `npm run build` (with placeholder env vars) on every push to main and every PR. Keep them all green; lint warnings (`no-explicit-any`) are allowed, errors are not.
 
 ## Testing rule
 

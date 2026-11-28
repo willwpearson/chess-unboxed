@@ -9,7 +9,7 @@ import { ChessBoard } from '@/components/game/ChessBoard';
 import { MoveHistory } from '@/components/game/MoveHistory';
 import { GameInfo } from '@/components/game/GameInfo';
 import { GameOverModal } from '@/components/game/GameOverModal';
-import { BotConfig, GameState, ChessMove, Player } from '@/types/game';
+import { BotConfig, ChessMove } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 import { Button } from '@/components/ui/Button';

@@ -18,7 +18,7 @@ const AVATAR_MAX_SIZE = 5 * 1024 * 1024; // 5MB
 const AVATAR_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 // Helper function to verify JWT and get user
-async function getAuthenticatedUser(request: NextRequest): Promise<{ userId: string; error?: string }> {
+async function getAuthenticatedUser(_request: NextRequest): Promise<{ userId: string; error?: string }> {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('auth-token')?.value;
@@ -105,7 +105,7 @@ async function uploadAvatar(file: File, userId: string): Promise<{ url?: string;
     const fileBuffer = new Uint8Array(arrayBuffer);
 
     // Upload to Supabase Storage
-    const { data, error } = await supabaseAdmin.storage
+    const { error } = await supabaseAdmin.storage
       .from('avatars')
       .upload(fileName, fileBuffer, {
         contentType: file.type,
