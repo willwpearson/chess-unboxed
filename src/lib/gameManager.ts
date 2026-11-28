@@ -68,6 +68,11 @@ export class GameManager {
   constructor(options: GameInitializationOptions) {
     this.gameState = this.initializeGameState(options);
     this.engine = this.createEngine(options.variant, options.fen);
+    if (this.engine instanceof WraparoundChessEngine) {
+      // The wrap engine is the source of truth (castling rights, en passant,
+      // clocks), and accepts positions chess.js would judge by standard rules.
+      this.gameState.position = this.engine.getGamePosition();
+    }
     this.positionHistory.push(this.engine.fen());
   }
 
@@ -167,22 +172,16 @@ export class GameManager {
    * Validate and make a move
    */
   public makeMove(from: Square, to: Square, promotion?: PieceType): MoveValidationResult {
-    console.log(`[DEBUG] GameManager.makeMove: ${from} -> ${to}, promotion=${promotion}, engine type=${this.engine instanceof WraparoundChessEngine ? 'WraparoundChessEngine' : 'Chess.js'}`);
-    
     try {
       // Validate it's the correct player's turn
       const currentPlayer = this.getCurrentPlayer();
       const piece = this.gameState.position.board[from];
-      
-      console.log('GameManager validation - currentPlayer:', currentPlayer, 'piece.color:', piece?.color, 'match:', piece?.color === currentPlayer);
-      
+
       if (!piece) {
-        console.log('GameManager: No piece at source square');
         return { isValid: false, error: 'No piece at source square' };
       }
 
       if (normalizeColor(piece.color) !== currentPlayer) {
-        console.log('GameManager: Not your turn');
         return { isValid: false, error: 'Not your turn' };
       }
 
@@ -190,11 +189,8 @@ export class GameManager {
       let moveResult: ChessMove | null = null;
       let algebraicNotation = '';
 
-      console.log('GameManager: Attempting move with engine type:', this.engine instanceof WraparoundChessEngine ? 'WraparoundChessEngine' : 'Chess.js');
-
       if (this.engine instanceof WraparoundChessEngine) {
         moveResult = this.engine.makeMove(from, to, promotion);
-        console.log('WraparoundChessEngine moveResult:', moveResult);
         if (moveResult) {
           algebraicNotation = this.generateAlgebraicNotation(moveResult);
         }
@@ -228,11 +224,9 @@ export class GameManager {
       }
 
       if (!moveResult) {
-        console.log('GameManager: Move failed - no moveResult');
         return { isValid: false, error: 'Invalid move' };
       }
 
-      console.log('GameManager: Move successful, updating game state');
 
       // Update game state
       this.updateGameStateAfterMove(moveResult, algebraicNotation);
@@ -249,7 +243,6 @@ export class GameManager {
         this.endGame(analysis.gameResult, analysis.endReason!);
       }
 
-      console.log('GameManager: Returning successful move result');
       return {
         isValid: true,
         move: moveResult,
@@ -289,18 +282,7 @@ export class GameManager {
    */
   private getCurrentPosition(): GamePosition {
     if (this.engine instanceof WraparoundChessEngine) {
-      return {
-        board: this.engine.getPosition(),
-        turn: this.engine.turn(),
-        castling: {
-          whiteKingside: true, // TODO: Track castling rights in wraparound mode
-          whiteQueenside: true,
-          blackKingside: true,
-          blackQueenside: true,
-        },
-        halfmoveClock: 0, // TODO: Implement halfmove clock
-        fullmoveNumber: Math.floor(this.moveCount / 2) + 1
-      };
+      return this.engine.getGamePosition();
     } else {
       const chess = this.engine;
       const board = chess.board();
@@ -391,10 +373,8 @@ export class GameManager {
    * Check for threefold repetition
    */
   private checkThreefoldRepetition(): boolean {
-    // For wraparound mode, disable threefold repetition for now
-    // since FEN generation isn't properly implemented
     if (this.engine instanceof WraparoundChessEngine) {
-      return false;
+      return this.engine.isThreefoldRepetition();
     }
     
     const currentPosition = this.engine.fen().split(' ')[0]; // Board position only
@@ -414,44 +394,16 @@ export class GameManager {
    * Check for fifty-move rule
    */
   private checkFiftyMoveRule(): boolean {
-    // TODO: Implement proper fifty-move rule tracking
-    return false;
+    return this.engine instanceof WraparoundChessEngine
+      ? this.engine.isFiftyMoveRule()
+      : this.engine.isDrawByFiftyMoves();
   }
 
   /**
    * Check for insufficient material
    */
   private checkInsufficientMaterial(): boolean {
-    const pieces: ChessPiece[] = [];
-    
-    for (const square in this.gameState.position.board) {
-      const piece = this.gameState.position.board[square as Square];
-      if (piece) {
-        pieces.push(piece);
-      }
-    }
-
-    // King vs King
-    if (pieces.length === 2) return true;
-
-    // King and Bishop/Knight vs King
-    if (pieces.length === 3) {
-      const nonKings = pieces.filter(p => p.type !== 'king');
-      if (nonKings.length === 1 && ['bishop', 'knight'].includes(nonKings[0].type)) {
-        return true;
-      }
-    }
-
-    // King and Bishop vs King and Bishop (same color squares)
-    if (pieces.length === 4) {
-      const bishops = pieces.filter(p => p.type === 'bishop');
-      if (bishops.length === 2) {
-        // TODO: Check if bishops are on same color squares
-        return false; // Simplified for now
-      }
-    }
-
-    return false;
+    return this.engine.isInsufficientMaterial();
   }
 
   /**
@@ -459,21 +411,7 @@ export class GameManager {
    */
   private getLegalMoves(): string[] {
     if (this.engine instanceof WraparoundChessEngine) {
-      // Generate all legal moves for wraparound mode
-      const moves: string[] = [];
-      const currentPlayer = this.getCurrentPlayer();
-      
-      for (const square in this.gameState.position.board) {
-        const piece = this.gameState.position.board[square as Square];
-        if (piece && normalizeColor(piece.color) === currentPlayer) {
-          const legalMoves = this.engine.getLegalMoves(square as Square);
-          for (const to of legalMoves) {
-            moves.push(`${square}${to}`); // Simple move notation
-          }
-        }
-      }
-      
-      return moves;
+      return this.engine.allLegalMoves().map((m) => `${m.from}${m.to}`);
     } else {
       return this.engine.moves();
     }
@@ -643,20 +581,18 @@ export class BotManager {
     await new Promise(resolve => setTimeout(resolve, thinkingTime));
 
     const legalMoves = this.getAllLegalMoves();
-    console.log('Bot getAllLegalMoves result:', legalMoves, 'length:', legalMoves.length);
     if (legalMoves.length === 0) {
-      console.log('No legal moves found for bot');
       return null;
     }
 
     switch (this.difficulty) {
-      case 'easy':
+      case 'Beginner':
         return this.generateRandomMove(legalMoves);
-      case 'medium':
+      case 'Intermediate':
         return this.generateBasicMove(legalMoves);
-      case 'hard':
+      case 'Advanced':
         return this.generateTacticalMove(legalMoves);
-      case 'expert':
+      case 'Grandmaster':
         return this.generateStrategicMove(legalMoves);
       default:
         return this.generateRandomMove(legalMoves);
@@ -665,10 +601,10 @@ export class BotManager {
 
   private getThinkingTime(): number {
     switch (this.difficulty) {
-      case 'easy': return 500;
-      case 'medium': return 1000;
-      case 'hard': return 1500;
-      case 'expert': return 2000;
+      case 'Beginner': return 500;
+      case 'Intermediate': return 1000;
+      case 'Advanced': return 1500;
+      case 'Grandmaster': return 2000;
       default: return 500;
     }
   }
@@ -745,19 +681,19 @@ export function createGame(options: GameInitializationOptions): GameManager {
  * Factory function to create bot player
  */
 export function createBotPlayer(name: string, color: PieceColor, difficulty: BotDifficulty): Player {
-  const rating = {
-    easy: 800,
-    medium: 1200,
-    hard: 1600,
-    expert: 2000
-  }[difficulty];
+  const rating: Record<BotDifficulty, number> = {
+    Beginner: 800,
+    Intermediate: 1200,
+    Advanced: 1600,
+    Grandmaster: 2000,
+  };
 
   return {
     id: `bot-${difficulty}-${Date.now()}`,
     name: `${name} (${difficulty})`,
     color,
     isBot: true,
-    rating
+    rating: rating[difficulty],
   };
 }
 
