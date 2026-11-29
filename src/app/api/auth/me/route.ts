@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     let decoded;
     try {
       decoded = verifyAuthToken(token);
-    } catch (jwtError) {
+    } catch {
       return NextResponse.json(
         { success: false, error: 'Invalid or expired token' },
         { status: 401 }

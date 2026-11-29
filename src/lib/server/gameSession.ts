@@ -6,15 +6,13 @@ import type { ChessMove, GameMode, GameVariant, Player, Square, PieceType } from
 // a serverless deployment).
 //
 // Reconstruction replays the full stored move list through makeMove() from
-// the initial position, rather than loading a FEN snapshot. This is not
-// merely a defensive choice: WraparoundChessEngine.fen() is confirmed
-// incapable of round-tripping a wraparound game's real position — its
-// internal chess.js instance is never updated by wraparound moves (only
-// `advanceTurn()` flips the turn field), so fen() always reflects the
-// *initial* board plus whichever side's turn it is, never where pieces
-// actually moved. The `games.fen` column is kept only as a cached fast-read
-// for broadcasting, never as reconstruction input. See
-// docs/MULTIPLAYER_PROGRESS.md for the full investigation.
+// the initial position, rather than loading the `games.fen` snapshot.
+// WraparoundChessEngine.fen() now reflects the real position, but a FEN
+// alone can't support threefold repetition (which needs every earlier
+// position), and replaying re-validates each stored move against the
+// current rules. `games.fen` stays a cached fast-read for broadcasting.
+// Note: rows written before the engine tracked the real position hold a
+// stale FEN (initial board + side to move) until their next move.
 
 export interface GameRow {
   id: string;

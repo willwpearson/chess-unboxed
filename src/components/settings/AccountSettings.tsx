@@ -17,7 +17,7 @@ const inputClasses = (hasError?: boolean) =>
     hasError ? 'border-accent-danger' : 'border-border-subtle'
   }`;
 
-export function AccountSettings({ isLoading, onNotification }: AccountSettingsProps) {
+export function AccountSettings({ onNotification }: AccountSettingsProps) {
   const { user } = useAuth();
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);

@@ -8,26 +8,13 @@
 import React, { useState, useMemo } from 'react';
 import { 
   ChessMove, 
-  PieceType, 
-  GamePosition, 
-  MoveAnnotation, 
-  MoveEvaluation 
+  GamePosition
 } from '@/types/game';
 import { Badge } from '@/components/ui/Badge';
 import { IconButton } from '@/components/ui/IconButton';
 import {
   ScrollText, 
-  Download, 
-  Search, 
-  Filter, 
-  Eye, 
-  EyeOff,
-  Star,
-  Zap,
-  AlertCircle,
-  CheckCircle,
-  ArrowRight,
-  RotateCcw
+  Download
 } from 'lucide-react';
 import { 
   formatMoveWithAnnotations, 
@@ -63,14 +50,10 @@ export function MoveHistory({
   isWraparoundMode = false,
   engine,
   gameInfo,
-  showEvaluations = true,
-  showTimings = true,
-  showWraparoundInfo = true
 }: MoveHistoryProps) {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [showSearch, setShowSearch] = useState(false);
-  const [filterType, setFilterType] = useState<'all' | 'captures' | 'checks' | 'wraparound'>('all');
-  const [showDetails, setShowDetails] = useState(true);
+  // Search/filter UI isn't built yet; these stay fixed until it is.
+  const [searchTerm] = useState('');
+  const [filterType] = useState<'all' | 'captures' | 'checks' | 'wraparound'>('all');
 
   // Format moves with enhanced notation
   const formattedMoves = useMemo(() => {
@@ -120,15 +103,6 @@ export function MoveHistory({
     });
   }, [formattedMoves, searchTerm, filterType]);
 
-  const formatMoveNumber = (index: number): string => {
-    return Math.floor(index / 2) + 1 + (index % 2 === 0 ? '.' : '...');
-  };
-
-  const formatTime = (timestamp: number): string => {
-    const date = new Date(timestamp);
-    return date.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  };
-
   const handleExportPGN = () => {
     if (!gameInfo) return;
     
@@ -142,14 +116,6 @@ export function MoveHistory({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  };
-
-  const getMoveIcon = (move: typeof formattedMoves[0]) => {
-    if (move.isCheckmate) return <Star className="w-3 h-3 text-status-warning" />;
-    if (move.isCheck) return <AlertCircle className="w-3 h-3 text-status-warning" />;
-    if (move.captured) return <Zap className="w-3 h-3 text-status-danger" />;
-    if (move.isWraparound) return <RotateCcw className="w-3 h-3 text-accent-secondary" />;
-    return <CheckCircle className="w-3 h-3 text-status-success" />;
   };
 
   if (moves.length === 0) {

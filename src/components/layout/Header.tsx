@@ -13,12 +13,7 @@ export function Header() {
   const { user, isAuthenticated, logout } = useAuth();
   const { resolvedTheme, toggleTheme } = useTheme();
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-
-  const handleAuthClick = (mode: 'login' | 'register') => {
-    setAuthMode(mode);
-    setShowAuthModal(true);
-  };
+  const [authMode] = useState<'login' | 'register'>('login');
 
   const handleLogout = async () => {
     await logout();

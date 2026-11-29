@@ -105,7 +105,7 @@ export function usePlayer(): UsePlayerReturn {
             const response = await api.getPlayer(storedPlayerId);
             setPlayer(response.player);
             return;
-          } catch (err) {
+          } catch {
             // Player not found in database, continue to create new one
             console.log('Stored player not found, will create new one');
             localStorage.removeItem('chess-player-id');

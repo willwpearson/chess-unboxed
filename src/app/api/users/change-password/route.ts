@@ -16,7 +16,7 @@ async function verifyToken(request: NextRequest) {
 
     const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
     return decoded.userId;
-  } catch (error) {
+  } catch {
     throw new Error('Invalid token');
   }
 }

@@ -3,12 +3,10 @@
  * Provides comprehensive support for standard and Chess Unboxed move notation
  */
 
-import { Chess, Square as ChessJSSquare } from 'chess.js';
 import { 
   ChessMove, 
   ChessPiece, 
   PieceType, 
-  PieceColor, 
   Square, 
   GamePosition,
   MoveAnnotation,

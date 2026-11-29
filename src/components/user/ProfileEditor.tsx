@@ -116,7 +116,7 @@ export function ProfileEditor({ user, onSave, onCancel, className = '' }: Profil
     try {
       new URL(string);
       return true;
-    } catch (_) {
+    } catch {
       return false;
     }
   };

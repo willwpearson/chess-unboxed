@@ -26,7 +26,7 @@ export function ForgotPasswordForm() {
       } else {
         setError(result.error || 'Something went wrong. Please try again.');
       }
-    } catch (err) {
+    } catch {
       setError('An unexpected error occurred');
     } finally {
       setIsLoading(false);

@@ -32,7 +32,7 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
       } else {
         setError(result.error || 'Login failed');
       }
-    } catch (err) {
+    } catch {
       setError('An unexpected error occurred');
     } finally {
       setIsLoading(false);
@@ -106,7 +106,7 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
 
       <div className="mt-6 text-center">
         <p className="text-sm text-fg-secondary">
-          Don't have an account?{' '}
+          Don&apos;t have an account?{' '}
           <button
             type="button"
             onClick={onSwitchToRegister}

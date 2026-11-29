@@ -10,11 +10,10 @@ import { ChessPiece, Square, ChessMove, PieceType, PieceColor, GameVariant } fro
 import { WraparoundChessEngine } from '@/lib/chessEngine';
 import { useGameStore } from '@/store/gameStore';
 import { normalizeColor, normalizePieceType } from '@/lib/utils';
-import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { PromotionDialog } from './PromotionDialog';
 import { ChessPieceIcon } from './ChessPiece';
-import { Crown, Flag, Users, RefreshCw } from 'lucide-react';
+import { Flag, Users } from 'lucide-react';
 
 interface ChessBoardProps {
   position?: Record<Square, ChessPiece | null>;
@@ -199,22 +198,6 @@ export function ChessBoard({
     
     return horizontalWrap;
   }, [isWraparoundMode]);
-
-  // Helper function to get wraparound visual indicators
-  const getWraparoundIndicators = useCallback((from: Square, to: Square) => {
-    if (!isWraparoundMove(from, to)) return null;
-    
-    const fromFile = from.charCodeAt(0) - 97;
-    const toFile = to.charCodeAt(0) - 97;
-    
-    const fileDiff = Math.abs(toFile - fromFile);
-    
-    if (fileDiff > 4) {
-      return 'horizontal-wrap';
-    }
-    
-    return null;
-  }, [isWraparoundMove]);
 
   const handleSquareClick = useCallback((square: Square) => {
     console.log('Square clicked:', square, 'isPlayerTurn:', isPlayerTurn, 'currentPlayer:', currentPlayer);
@@ -407,7 +390,6 @@ export function ChessBoard({
 
     // Check if this square would be a wraparound move
     const isWraparoundTarget = ui.selectedSquare && isWraparoundMove(ui.selectedSquare, square);
-    const wraparoundType = ui.selectedSquare ? getWraparoundIndicators(ui.selectedSquare, square) : null;
 
     return (
       <div

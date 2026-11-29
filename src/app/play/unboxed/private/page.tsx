@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
@@ -9,7 +9,6 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/Loading';
 import { Users, Swords, Zap, Clock, Hourglass, Crown, ArrowLeft, Sliders } from 'lucide-react';
-import Link from 'next/link';
 import { classifyBucket, getDefaultPreset } from '@/lib/timeControls';
 import { DurationInput } from '@/components/ui/DurationInput';
 
@@ -42,7 +41,17 @@ const TIME_CONTROLS: {
   { key: 'custom', label: 'Custom', description: 'Set your own', icon: Sliders },
 ];
 
+// useSearchParams() opts the page into client-side rendering, so it must sit
+// under a Suspense boundary or the production build fails to prerender.
 export default function PrivateLobbyHubPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><LoadingSpinner /></div>}>
+      <PrivateLobbyHub />
+    </Suspense>
+  );
+}
+
+function PrivateLobbyHub() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, isLoading } = useAuth();

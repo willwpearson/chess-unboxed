@@ -91,7 +91,7 @@ const tabs: TabConfig[] = [
 
 
 export function SettingsPanel() {
-  const { user, refreshUser } = useAuth();
+  const { user } = useAuth();
   
   // State management
   const [activeTab, setActiveTab] = useState<SettingsTab>('account');
@@ -99,7 +99,6 @@ export function SettingsPanel() {
   const [originalPreferences, setOriginalPreferences] = useState<UserPreferences>(defaultPreferences);
   const [isLoading, setSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [notification, setNotification] = useState<{type: 'success' | 'error', message: string} | null>(null);
 
   // Initialize preferences from user data
