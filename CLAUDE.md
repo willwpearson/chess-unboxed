@@ -26,6 +26,24 @@ These apply to every change, not just ones that look "frontend" or "security-sen
 3. **Testing** — Vitest + Testing Library (jsdom) is configured (`vitest.config.mts`, `vitest.setup.ts`). Run `npm run test:run` (or `npm run test:coverage`). Tests live next to the module as `*.test.ts(x)`; API route tests mock Supabase with `src/lib/supabase.test-utils.ts`. There is no e2e runner (Playwright) yet.
 4. **CI** — `.github/workflows/ci.yml` runs `npm run lint` (ESLint CLI, legacy `.eslintrc.json`), `npm run type-check`, `npm run test:run` and `npm run build` (with placeholder env vars) on every push to main and every PR. Keep them all green; lint warnings (`no-explicit-any`) are allowed, errors are not.
 
+## Branch & story workflow
+
+- **One Notion story = one branch = one PR.** Don't bundle several stories into one branch; if a session covers several stories, make a branch (and PR) per story.
+- **Branch names:** `<type>/<short-story-name>`, lowercase kebab-case, a few words that identify the story (not the full title). Types follow the conventional-commit set:
+  - `feat` — new behaviour or feature
+  - `fix` — bug fix (including `[BUG]` stories)
+  - `refactor` — restructuring with no behaviour change
+  - `test` — tests only
+  - `docs` — documentation only
+  - `ci` — CI/CD and workflow config
+  - `chore` — tooling, dependencies, housekeeping
+  - `perf` — performance
+
+  Examples: `feat/dev-position-loader`, `fix/double-move-turn`, `ci/github-actions`, `docs/wrap-rules-spec`.
+- **Commits** use the same type prefix (`feat(engine): …`, `fix: …`).
+- **`main` is protected:** changes land only via PR with the CI check passing. Never push to `main` directly. Branch from an up-to-date `main`.
+- **Notion status:** set the story to *In progress* when its branch is created, and to *Done* only after the PR is merged (not when it's opened).
+
 ## Testing rule
 
 - **Every new component, hook, utility function, or API route you write or materially change must ship with corresponding unit tests in the same turn.** Do not defer this to a follow-up unless the user explicitly says to.
