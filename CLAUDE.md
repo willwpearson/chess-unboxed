@@ -44,6 +44,7 @@ These apply to every change, not just ones that look "frontend" or "security-sen
 - **Commits** use the same type prefix (`feat(engine): …`, `fix: …`).
 - **`main` is protected:** changes land only via PR with the CI check passing. Never push to `main` directly. Branch from an up-to-date `main`.
 - **Notion status:** set the story to *In progress* when its branch is created, and to *Done* only after the PR is merged (not when it's opened).
+- **Staging:** `staging` is a disposable branch deployed to Vercel Preview with its own Supabase project. Push a branch there with `git push --force-with-lease origin <branch>:staging` to test it; never merge from it. Migrations run on staging first. See `docs/STAGING.md`.
 
 ## Testing rule
 

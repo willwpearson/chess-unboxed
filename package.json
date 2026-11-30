@@ -17,7 +17,9 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:seed-puzzles": "tsx scripts/seedPuzzles.ts",
-    "db:generate-puzzles": "tsx scripts/generatePuzzles.ts"
+    "db:generate-puzzles": "tsx scripts/generatePuzzles.ts",
+    "db:migrate:staging": "node --env-file=.env.staging.local node_modules/drizzle-kit/bin.cjs migrate",
+    "db:seed-staging": "tsx --env-file=.env.staging.local scripts/seedStaging.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",

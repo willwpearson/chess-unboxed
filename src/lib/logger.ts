@@ -20,6 +20,8 @@
 
 /* eslint-disable no-console -- this module is the one place that writes to the console */
 
+import { getAppEnv } from './appEnv';
+
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type LogContext = Record<string, unknown>;
 
@@ -108,12 +110,14 @@ const CONSOLE_METHOD: Record<LogLevel, 'debug' | 'info' | 'warn' | 'error'> = {
 export const consoleSink: LogSink = (entry) => {
   const method = CONSOLE_METHOD[entry.level];
   if (typeof window === 'undefined') {
-    // One JSON line per entry so hosted log search can filter on fields.
+    // One JSON line per entry so hosted log search can filter on fields
+    // (env tells staging and preview lines apart from production).
+    const head = { ts: entry.ts, level: entry.level, env: getAppEnv(), scope: entry.scope, msg: entry.msg };
     let line: string;
     try {
-      line = JSON.stringify({ ts: entry.ts, level: entry.level, scope: entry.scope, msg: entry.msg, ...entry.context });
+      line = JSON.stringify({ ...head, ...entry.context });
     } catch {
-      line = JSON.stringify({ ts: entry.ts, level: entry.level, scope: entry.scope, msg: entry.msg });
+      line = JSON.stringify(head);
     }
     console[method](line);
   } else if (Object.keys(entry.context).length > 0) {
