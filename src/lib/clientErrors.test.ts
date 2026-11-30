@@ -83,7 +83,8 @@ describe('installClientErrorHandlers', () => {
   });
 
   it('reports window errors and unhandled rejections until uninstalled', () => {
-    window.dispatchEvent(new ErrorEvent('error', { error: new Error('uncaught'), message: 'uncaught' }));
+    // Message-only ErrorEvents: one carrying an `error` object is treated as uncaught by Vitest.
+    window.dispatchEvent(new ErrorEvent('error', { message: 'uncaught' }));
     const rejection = Object.assign(new Event('unhandledrejection'), { reason: new Error('rejected') });
     window.dispatchEvent(rejection);
     expect(sentBodies(fetchMock).map((b) => [b.source, b.message])).toEqual([
@@ -92,7 +93,7 @@ describe('installClientErrorHandlers', () => {
     ]);
 
     uninstall();
-    window.dispatchEvent(new ErrorEvent('error', { error: new Error('after'), message: 'after' }));
+    window.dispatchEvent(new ErrorEvent('error', { message: 'after' }));
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
