@@ -6,6 +6,9 @@ import { rateLimit } from '@/lib/rateLimit';
 import { findPreset } from '@/lib/timeControls';
 import { RATING_BAND_BASE, RATING_BAND_WIDEN_PER_SEC } from '@/lib/matchmakingConfig';
 import type { PieceColor } from '@/types/game';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/matchmaking/join');
 
 // Phase 3: matchmaking. One shared queue/pairing mechanism for both
 // flavors, split by queueType — 'ranked' requires a real (non-guest)
@@ -193,7 +196,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (gameError || !game) {
-      console.error('Failed to create game from matchmaking:', gameError);
+      log.error('Failed to create game from matchmaking', { err: gameError });
       return NextResponse.json({ success: false, error: 'Failed to create game' }, { status: 500 });
     }
 
@@ -242,7 +245,7 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (insertError || !queueEntry) {
-    console.error('Failed to join matchmaking queue:', insertError);
+    log.error('Failed to join matchmaking queue', { err: insertError });
     return NextResponse.json({ success: false, error: 'Failed to join matchmaking queue' }, { status: 500 });
   }
 

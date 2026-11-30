@@ -1,6 +1,9 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import type { PieceType, PieceColor, Square } from '@/types/game';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('lib/utils');
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -65,7 +68,7 @@ export function normalizeColor(color: string): PieceColor {
   if (color === 'w') return 'white';
   if (color === 'b') return 'black';
   if (color === 'white' || color === 'black') return color as PieceColor;
-  console.error(`Unknown piece color: ${color}`);
+  log.error(`Unknown piece color: ${color}`);
   return 'white'; // fallback
 }
 
@@ -85,7 +88,7 @@ export function normalizePieceType(type: string): PieceType {
     case 'king':
       return type as PieceType;
     default:
-      console.error(`Unknown piece type: ${type}`);
+      log.error(`Unknown piece type: ${type}`);
       return 'pawn'; // fallback
   }
 }
@@ -100,7 +103,7 @@ export function getPieceSymbol(type: PieceType | string, color: PieceColor | str
   } else if (color === 'white' || color === 'black') {
     normalizedColor = color as PieceColor;
   } else {
-    console.error(`Unknown piece color: ${color}`);
+    log.error(`Unknown piece color: ${color}`);
     normalizedColor = 'white'; // fallback
   }
   
@@ -122,12 +125,12 @@ export function getPieceSymbol(type: PieceType | string, color: PieceColor | str
       normalizedType = type as PieceType;
       break;
     default:
-      console.error(`Unknown piece type: ${type}`);
+      log.error(`Unknown piece type: ${type}`);
       normalizedType = 'pawn'; // fallback
   }
   
   const symbol = PIECE_SYMBOLS[normalizedColor][normalizedType];
-  console.log(`getPieceSymbol(${type}, ${color}) -> normalizedType: ${normalizedType}, normalizedColor: ${normalizedColor}, symbol: ${symbol}`);
+  log.info(`getPieceSymbol(${type}, ${color}) -> normalizedType: ${normalizedType}, normalizedColor: ${normalizedColor}, symbol: ${symbol}`);
   return symbol;
 }
 
@@ -228,7 +231,7 @@ export function setToStorage<T>(key: string, value: T): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
-    console.warn('Failed to save to localStorage:', error);
+    log.warn('Failed to save to localStorage', { err: error });
   }
 }
 

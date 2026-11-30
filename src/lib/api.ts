@@ -4,6 +4,9 @@
  */
 
 import { getErrorMessage } from './utils';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('lib/api');
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -85,7 +88,7 @@ class ApiClient {
 
       return data;
     } catch (error) {
-      console.error(`API request failed: ${endpoint}`, error);
+      log.error(`API request failed: ${endpoint}`, { err: error });
       throw new Error(getErrorMessage(error));
     }
   }
@@ -258,7 +261,7 @@ class ApiClient {
         endless: endlessLeaderboard,
       };
     } catch (error) {
-      console.error('Error fetching leaderboard data:', error);
+      log.error('Error fetching leaderboard data', { err: error });
       // Return empty data on error
       return {
         rating: [],

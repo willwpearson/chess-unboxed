@@ -18,6 +18,9 @@ import {
   User, Save, Bell, Shield, Gamepad2,
   AlertTriangle, CheckCircle, X
 } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('components/settings/SettingsPanel');
 
 // Default preferences
 const defaultPreferences: UserPreferences = {
@@ -130,7 +133,7 @@ export function SettingsPanel() {
             setOriginalPreferences(defaultPreferences);
           }
         } catch (error) {
-          console.error('Error loading preferences:', error);
+          log.error('Error loading preferences', { err: error });
           setPreferences(defaultPreferences);
           setOriginalPreferences(defaultPreferences);
           setNotification({ type: 'error', message: 'Failed to load preferences. Using defaults.' });
@@ -172,7 +175,7 @@ export function SettingsPanel() {
       setOriginalPreferences({ ...preferences });
       setNotification({ type: 'success', message: 'Settings saved successfully!' });
     } catch (error) {
-      console.error('Error saving preferences:', error);
+      log.error('Error saving preferences', { err: error });
       setNotification({ type: 'error', message: 'Failed to save settings. Please try again.' });
     } finally {
       setSaving(false);

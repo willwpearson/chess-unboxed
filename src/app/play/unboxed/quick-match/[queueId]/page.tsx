@@ -10,6 +10,9 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/Loading';
 import { ArrowLeft } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('play/unboxed/quick-match/[queueId]');
 
 interface QueueStatus {
   status: 'waiting' | 'matched' | 'cancelled' | 'expired';
@@ -108,7 +111,7 @@ export default function QuickMatchWaitingPage() {
       }
       router.push('/play/unboxed/quick-match');
     } catch (err) {
-      console.error('Failed to cancel matchmaking search:', err);
+      log.error('Failed to cancel matchmaking search', { err });
       setIsCancelling(false);
     }
   };

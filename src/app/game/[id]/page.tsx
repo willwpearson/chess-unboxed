@@ -17,6 +17,9 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { LoadingSpinner } from '@/components/ui/Loading';
 import { ArrowLeft, Users } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('game/[id]');
 
 export default function MultiplayerGamePage() {
   const router = useRouter();
@@ -69,10 +72,10 @@ export default function MultiplayerGamePage() {
     try {
       const success = await makeMove(move.from, move.to, move.promotion);
       if (!success) {
-        console.warn('Move rejected');
+        log.warn('Move rejected');
       }
     } catch (error) {
-      console.error('Error making move:', error);
+      log.error('Error making move', { err: error });
     }
   };
 

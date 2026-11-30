@@ -3,6 +3,9 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { nanoid } from 'nanoid';
 import { signAuthToken } from '@/lib/jwt';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/auth/guest');
 
 interface CreateGuestUserRequest {
   username?: string;
@@ -44,7 +47,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (insertError) {
-      console.error('Failed to create guest user:', insertError);
+      log.error('Failed to create guest user', { err: insertError });
       return NextResponse.json({ 
         success: false, 
         error: 'Failed to create guest account' 
@@ -85,7 +88,7 @@ export async function POST(request: NextRequest) {
       });
 
     if (sessionError) {
-      console.error('Failed to create guest session:', sessionError);
+      log.error('Failed to create guest session', { err: sessionError });
       // Continue anyway - session tracking is not critical for guests
     }
 
@@ -128,7 +131,7 @@ export async function POST(request: NextRequest) {
     return response;
 
   } catch (error) {
-    console.error('Guest access error:', error);
+    log.error('Guest access error', { err: error });
     return NextResponse.json({ 
       success: false, 
       error: 'Internal server error' 

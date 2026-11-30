@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/users/delete-account');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
 
@@ -55,7 +58,7 @@ export async function DELETE(request: NextRequest) {
       .single();
 
     if (fetchError || !user) {
-      console.error('Database error:', fetchError);
+      log.error('Database error', { err: fetchError });
       return NextResponse.json(
         { success: false, error: 'User not found' },
         { status: 404 }
@@ -96,7 +99,7 @@ export async function DELETE(request: NextRequest) {
         .eq('id', userId);
 
       if (deleteError) {
-        console.error('Database error during deletion:', deleteError);
+        log.error('Database error during deletion', { err: deleteError });
         return NextResponse.json(
           { success: false, error: 'Failed to delete account' },
           { status: 500 }
@@ -121,7 +124,7 @@ export async function DELETE(request: NextRequest) {
       return response;
 
     } catch (transactionError) {
-      console.error('Transaction error during account deletion:', transactionError);
+      log.error('Transaction error during account deletion', { err: transactionError });
       return NextResponse.json(
         { success: false, error: 'Failed to delete account completely' },
         { status: 500 }
@@ -129,7 +132,7 @@ export async function DELETE(request: NextRequest) {
     }
 
   } catch (error) {
-    console.error('Account deletion error:', error);
+    log.error('Account deletion error', { err: error });
     
     if (error instanceof Error && error.message === 'Invalid token') {
       return NextResponse.json(

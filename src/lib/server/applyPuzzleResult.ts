@@ -1,5 +1,8 @@
 import { supabaseAdmin } from '@/lib/supabase';
 import { computeRatingDelta, type MatchScore } from '@/lib/elo';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('lib/server/applyPuzzleResult');
 
 // Puzzle-flavored sibling of applyRankedResult (src/lib/server/applyGameResult.ts):
 // treats a solved/failed puzzle attempt as a one-sided "game" against a
@@ -65,7 +68,7 @@ export async function applyPuzzleResult(
 
     return delta;
   } catch (err) {
-    console.error('applyPuzzleResult failed for user', userId, err);
+    log.error('applyPuzzleResult failed', { err, userId });
     return null;
   }
 }

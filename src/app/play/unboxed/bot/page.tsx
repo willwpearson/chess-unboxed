@@ -17,6 +17,9 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { ArrowLeft, Bot } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('play/unboxed/bot');
 
 export default function UnboxedBotGamePage() {
   const router = useRouter();
@@ -48,7 +51,7 @@ export default function UnboxedBotGamePage() {
         alert('Failed to start game. Please try again.');
       }
     } catch (error) {
-      console.error('Error starting bot game:', error);
+      log.error('Error starting bot game', { err: error });
       alert('Failed to start game. Please try again.');
     } finally {
       setIsLoading(false);
@@ -58,17 +61,13 @@ export default function UnboxedBotGamePage() {
   const handleMove = async (move: ChessMove) => {
     if (!currentGame) return;
 
-    console.log('handleMove called with:', move);
-    console.log('Current game turn:', currentGame.position.turn);
-    console.log('Current game status:', currentGame.status);
     try {
       const success = await makeMove(move.from, move.to, move.promotion);
-      console.log('makeMove result:', success);
       if (!success) {
-        console.warn('Move rejected by game manager');
+        log.warn('Move rejected by game manager');
       }
     } catch (error) {
-      console.error('Error making move:', error);
+      log.error('Error making move', { err: error });
     }
   };
 

@@ -6,6 +6,9 @@ import { Modal } from '@/components/ui/Modal';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/hooks/useAuth';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('components/settings/AccountSettings');
 
 interface AccountSettingsProps {
   isLoading: boolean;
@@ -83,7 +86,7 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       onNotification({ type: 'success', message: 'Password changed successfully!' });
     } catch (error) {
-      console.error('Error changing password:', error);
+      log.error('Error changing password', { err: error });
       onNotification({
         type: 'error',
         message: error instanceof Error ? error.message : 'Failed to change password'
@@ -119,7 +122,7 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
       // Redirect to home page after successful deletion
       window.location.href = '/';
     } catch (error) {
-      console.error('Error deleting account:', error);
+      log.error('Error deleting account', { err: error });
       onNotification({
         type: 'error',
         message: error instanceof Error ? error.message : 'Failed to delete account'

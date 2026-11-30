@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { cookies } from 'next/headers';
 import jwt from 'jsonwebtoken';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/users/profile');
 
 interface JWTPayload {
   userId: string;
@@ -35,7 +38,7 @@ async function getAuthenticatedUser(_request: NextRequest): Promise<{ userId: st
 
     return { userId: decoded.userId };
   } catch (error) {
-    console.error('JWT verification error:', error);
+    log.error('JWT verification error', { err: error });
     return { userId: '', error: 'Invalid or expired token' };
   }
 }
@@ -113,7 +116,7 @@ async function uploadAvatar(file: File, userId: string): Promise<{ url?: string;
       });
 
     if (error) {
-      console.error('Avatar upload error:', error);
+      log.error('Avatar upload error', { err: error });
       return { error: 'Failed to upload avatar' };
     }
 
@@ -124,7 +127,7 @@ async function uploadAvatar(file: File, userId: string): Promise<{ url?: string;
 
     return { url: urlData.publicUrl };
   } catch (error) {
-    console.error('Avatar upload error:', error);
+    log.error('Avatar upload error', { err: error });
     return { error: 'Failed to upload avatar' };
   }
 }
@@ -242,7 +245,7 @@ export async function PUT(request: NextRequest) {
       .single();
 
     if (updateError) {
-      console.error('Profile update error:', updateError);
+      log.error('Profile update error', { err: updateError });
       return NextResponse.json(
         { success: false, error: 'Failed to update profile' },
         { status: 500 }
@@ -277,7 +280,7 @@ export async function PUT(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Profile update error:', error);
+    log.error('Profile update error', { err: error });
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
       { status: 500 }

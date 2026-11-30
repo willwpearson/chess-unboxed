@@ -22,6 +22,9 @@ import {
   TimeControl,
   BotDifficulty
 } from '@/types/game';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('lib/gameManager');
 
 export interface GameInitializationOptions {
   mode: GameMode;
@@ -111,7 +114,7 @@ export class GameManager {
         try {
           chess.load(fen);
         } catch (error) {
-          console.warn('Invalid FEN provided, using default position:', error);
+          log.warn('Invalid FEN provided, using default position', { err: error });
         }
       }
       return chess;
@@ -127,7 +130,7 @@ export class GameManager {
       try {
         chess.load(fen);
       } catch {
-        console.warn('Invalid FEN, using default position');
+        log.warn('Invalid FEN, using default position');
       }
     }
 
@@ -248,7 +251,7 @@ export class GameManager {
       };
 
     } catch (error) {
-      console.error('Move validation error:', error);
+      log.error('Move validation error', { err: error });
       return { isValid: false, error: 'Move validation failed' };
     }
   }

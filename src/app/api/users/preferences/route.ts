@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import jwt from 'jsonwebtoken';
 import { UserPreferences } from '@/types/game';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/users/preferences');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
 
@@ -37,7 +40,7 @@ export async function GET(request: NextRequest) {
       .single();
 
     if (error) {
-      console.error('Database error:', error);
+      log.error('Database error', { err: error });
       return NextResponse.json(
         { success: false, error: 'Failed to fetch preferences' },
         { status: 500 }
@@ -93,7 +96,7 @@ export async function GET(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Preferences fetch error:', error);
+    log.error('Preferences fetch error', { err: error });
     
     if (error instanceof Error && error.message === 'Invalid token') {
       return NextResponse.json(
@@ -138,7 +141,7 @@ export async function PUT(request: NextRequest) {
       .single();
 
     if (error) {
-      console.error('Database error:', error);
+      log.error('Database error', { err: error });
       return NextResponse.json(
         { success: false, error: 'Failed to update preferences' },
         { status: 500 }
@@ -152,7 +155,7 @@ export async function PUT(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Preferences update error:', error);
+    log.error('Preferences update error', { err: error });
     
     if (error instanceof Error && error.message === 'Invalid token') {
       return NextResponse.json(

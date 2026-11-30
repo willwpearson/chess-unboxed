@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { verifyAuthToken } from '@/lib/jwt';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/auth/logout');
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,7 +23,7 @@ export async function POST(request: NextRequest) {
 
       } catch (jwtError) {
         // Token is invalid, but we'll still clear the cookie
-        console.log('Invalid token during logout:', jwtError);
+        log.info('Invalid token during logout', { err: jwtError });
       }
     }
 
@@ -42,7 +45,7 @@ export async function POST(request: NextRequest) {
     return response;
 
   } catch (error) {
-    console.error('Logout error:', error);
+    log.error('Logout error', { err: error });
     
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

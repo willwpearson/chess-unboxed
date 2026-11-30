@@ -8,6 +8,9 @@
 import { useState, useEffect } from 'react';
 import { api, Player } from '@/lib/api';
 import { getUserId } from '@/lib/utils';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('hooks/usePlayer');
 
 interface UsePlayerReturn {
   player: Player | null;
@@ -43,7 +46,7 @@ export function usePlayer(): UsePlayerReturn {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       setError(errorMessage);
-      console.error('Error creating player:', err);
+      log.error('Error creating player', { err });
       return null;
     } finally {
       setIsLoading(false);
@@ -66,7 +69,7 @@ export function usePlayer(): UsePlayerReturn {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       setError(errorMessage);
-      console.error('Error updating player:', err);
+      log.error('Error updating player', { err });
     } finally {
       setIsLoading(false);
     }
@@ -84,7 +87,7 @@ export function usePlayer(): UsePlayerReturn {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       setError(errorMessage);
-      console.error('Error refreshing player:', err);
+      log.error('Error refreshing player', { err });
     } finally {
       setIsLoading(false);
     }
@@ -107,7 +110,7 @@ export function usePlayer(): UsePlayerReturn {
             return;
           } catch {
             // Player not found in database, continue to create new one
-            console.log('Stored player not found, will create new one');
+            log.info('Stored player not found, will create new one');
             localStorage.removeItem('chess-player-id');
           }
         }
@@ -120,7 +123,7 @@ export function usePlayer(): UsePlayerReturn {
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error';
         setError(errorMessage);
-        console.error('Error initializing player:', err);
+        log.error('Error initializing player', { err });
       } finally {
         setIsLoading(false);
       }

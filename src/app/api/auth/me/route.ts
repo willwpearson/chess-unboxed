@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { verifyAuthToken } from '@/lib/jwt';
 import { sweepAbandonedGamesForUser, sweepGloballyAbandonedGames } from '@/lib/server/abandonment';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/auth/me');
 
 export async function GET(request: NextRequest) {
   try {
@@ -39,7 +42,7 @@ export async function GET(request: NextRequest) {
       .eq('is_active', true);
 
     if (sessionError) {
-      console.error('Session lookup error:', sessionError);
+      log.error('Session lookup error', { err: sessionError });
     } else if (sessions) {
       const now = Date.now();
       const hasValidSession = sessions.some(
@@ -88,7 +91,7 @@ export async function GET(request: NextRequest) {
     try {
       await sweepAbandonedGamesForUser(user.id);
     } catch (sweepError) {
-      console.error('Abandonment sweep error:', sweepError);
+      log.error('Abandonment sweep error', { err: sweepError });
     }
 
     // Best-effort: also reap a small batch of games where BOTH players went
@@ -99,7 +102,7 @@ export async function GET(request: NextRequest) {
     try {
       await sweepGloballyAbandonedGames();
     } catch (globalSweepError) {
-      console.error('Global abandonment sweep error:', globalSweepError);
+      log.error('Global abandonment sweep error', { err: globalSweepError });
     }
 
     // Remove sensitive data from response
@@ -115,7 +118,7 @@ export async function GET(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Auth me error:', error);
+    log.error('Auth me error', { err: error });
     
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

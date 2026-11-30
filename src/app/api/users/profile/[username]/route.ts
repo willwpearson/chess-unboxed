@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/users/profile/[username]');
 
 export async function GET(
   request: NextRequest,
@@ -62,7 +65,7 @@ export async function GET(
     });
 
   } catch (error) {
-    console.error('Profile fetch error:', error);
+    log.error('Profile fetch error', { err: error });
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
       { status: 500 }

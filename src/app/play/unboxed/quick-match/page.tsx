@@ -10,6 +10,9 @@ import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/Loading';
 import { Trophy, Swords, Zap, Clock, Crown, ArrowLeft } from 'lucide-react';
 import { TIME_CONTROL_PRESETS, TIME_CONTROL_BUCKETS, getDefaultPreset, type TimeControlBucket } from '@/lib/timeControls';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('play/unboxed/quick-match');
 
 const TIME_CONTROL_ICONS: Record<TimeControlBucket, any> = {
   bullet: Zap,
@@ -70,7 +73,7 @@ export default function QuickMatchHubPage() {
         router.push(`/play/unboxed/quick-match/${body.data.queueId}`);
       }
     } catch (err) {
-      console.error('Failed to join matchmaking:', err);
+      log.error('Failed to join matchmaking', { err });
       setError('Failed to join matchmaking. Please try again.');
       setIsSearching(false);
     }

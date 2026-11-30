@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/games');
 
 // Reconciled against the real `games` schema (white_player_id/black_player_id).
 // The previous version of this route joined a `players` table with
@@ -33,7 +36,7 @@ export async function GET(request: NextRequest) {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('Database error:', error);
+        log.error('Database error', { err: error });
         return NextResponse.json({ error: 'Failed to fetch games' }, { status: 500 });
       }
 
@@ -46,14 +49,14 @@ export async function GET(request: NextRequest) {
         .limit(20);
 
       if (error) {
-        console.error('Database error:', error);
+        log.error('Database error', { err: error });
         return NextResponse.json({ error: 'Failed to fetch games' }, { status: 500 });
       }
 
       return NextResponse.json({ games });
     }
   } catch (error) {
-    console.error('Error fetching games:', error);
+    log.error('Error fetching games', { err: error });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
@@ -82,13 +85,13 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      console.error('Database error:', error);
+      log.error('Database error', { err: error });
       return NextResponse.json({ error: 'Failed to create game' }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, game });
   } catch (error) {
-    console.error('Error creating game:', error);
+    log.error('Error creating game', { err: error });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
@@ -111,13 +114,13 @@ export async function PUT(request: NextRequest) {
       .single();
 
     if (error) {
-      console.error('Database error:', error);
+      log.error('Database error', { err: error });
       return NextResponse.json({ error: 'Failed to update game' }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, game });
   } catch (error) {
-    console.error('Error updating game:', error);
+    log.error('Error updating game', { err: error });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

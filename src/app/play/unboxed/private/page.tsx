@@ -11,6 +11,9 @@ import { LoadingSpinner } from '@/components/ui/Loading';
 import { Users, Swords, Zap, Clock, Hourglass, Crown, ArrowLeft, Sliders } from 'lucide-react';
 import { classifyBucket, getDefaultPreset } from '@/lib/timeControls';
 import { DurationInput } from '@/components/ui/DurationInput';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('play/unboxed/private');
 
 const CUSTOM_INITIAL_MIN_SEC = 15;
 const CUSTOM_INITIAL_MAX_SEC = 10800; // 180 min
@@ -105,7 +108,7 @@ function PrivateLobbyHub() {
       }
       router.push(`/play/unboxed/private/${body.data.lobby.id}`);
     } catch (error) {
-      console.error('Failed to create lobby:', error);
+      log.error('Failed to create lobby', { err: error });
       setCreateError('Failed to create lobby. Please try again.');
     } finally {
       setIsCreating(false);
@@ -131,7 +134,7 @@ function PrivateLobbyHub() {
       }
       router.push(`/game/${body.data.gameId}`);
     } catch (error) {
-      console.error('Failed to join lobby:', error);
+      log.error('Failed to join lobby', { err: error });
       setJoinError('Failed to join lobby. Please try again.');
     } finally {
       setIsJoining(false);

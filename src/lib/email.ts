@@ -1,3 +1,6 @@
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('lib/email');
 // Thin wrapper around Resend's HTTP API (https://resend.com) — called
 // directly via fetch rather than pulling in their SDK, keeping this
 // dependency-free like src/lib/rateLimit.ts and trivial to mock in tests.
@@ -22,7 +25,7 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
   if (isDevMode) {
     // Mirrors this codebase's existing dev-mode convention (e.g. devDb) of
     // never making live network/third-party calls outside a real deployment.
-    console.log(`[dev-mode] Password reset link for ${to}: ${resetUrl}`);
+    log.info(`[dev-mode] Password reset link for ${to}: ${resetUrl}`);
     return;
   }
 

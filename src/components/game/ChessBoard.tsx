@@ -14,6 +14,9 @@ import { Badge } from '@/components/ui/Badge';
 import { PromotionDialog } from './PromotionDialog';
 import { ChessPieceIcon } from './ChessPiece';
 import { Flag, Users } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('components/game/ChessBoard');
 
 interface ChessBoardProps {
   position?: Record<Square, ChessPiece | null>;
@@ -76,14 +79,10 @@ export function ChessBoard({
       const instance = new Chess();
       if (fen) {
         try {
-          console.log('Loading FEN into chess instance:', fen);
           instance.load(fen);
-          console.log('Chess instance after loading FEN:', instance.fen());
         } catch (error) {
-          console.warn('Invalid FEN provided, using default position:', error);
+          log.warn('Invalid FEN provided, using default position', { err: error });
         }
-      } else {
-        console.log('No FEN provided, using default starting position');
       }
       return instance;
     }
@@ -212,11 +211,9 @@ export function ChessBoard({
   }, [isWraparoundMode]);
 
   const handleSquareClick = useCallback((square: Square) => {
-    console.log('Square clicked:', square, 'isPlayerTurn:', isPlayerTurn, 'currentPlayer:', currentPlayer);
     if (!isPlayerTurn) return;
 
     const piece = boardPosition[square];
-    console.log('Piece on clicked square:', piece);
     
     if (ui.selectedSquare) {
       if (ui.selectedSquare === square) {
@@ -224,17 +221,14 @@ export function ChessBoard({
         setSelectedSquare(null);
         setPossibleMoves([]);
       } else if (ui.possibleMoves.includes(square)) {
-        console.log('Attempting move from', ui.selectedSquare, 'to', square);
         // Check if this move requires promotion
         if (requiresPromotion(ui.selectedSquare, square)) {
-          console.log('Move requires promotion');
           setPendingMove({ from: ui.selectedSquare, to: square });
           showPromotionDialog(square);
           return;
         }
 
         // Always use onMove callback - let the GameManager handle the move validation
-        console.log('Calling onMove to let GameManager handle the move');
         const sourcePiece = boardPosition[ui.selectedSquare]!;
         const moveToAttempt: ChessMove = {
           from: ui.selectedSquare,
@@ -246,31 +240,23 @@ export function ChessBoard({
           timestamp: Date.now()
         };
         
-        console.log('Calling onMove with move:', moveToAttempt);
         onMove(moveToAttempt);
         setSelectedSquare(null);
         setPossibleMoves([]);
       } else if (piece && normalizeColor(piece.color) === currentPlayer) {
         // Select new piece and calculate legal moves
-        console.log('Selecting piece - piece.color:', piece.color, 'currentPlayer:', currentPlayer);
         setSelectedSquare(square);
         const legalMoves = getLegalMoves(square);
-        console.log('Legal moves for', square, ':', legalMoves);
         setPossibleMoves(legalMoves);
       } else {
-        console.log('Cannot select piece - piece.color:', piece?.color, 'currentPlayer:', currentPlayer, 'match:', piece?.color === currentPlayer);
         setSelectedSquare(null);
         setPossibleMoves([]);
       }
     } else if (piece && normalizeColor(piece.color) === currentPlayer) {
       // Select piece and calculate legal moves
-      console.log('Selecting piece (no previous selection) - piece.color:', piece.color, 'currentPlayer:', currentPlayer);
       setSelectedSquare(square);
       const legalMoves = getLegalMoves(square);
-      console.log('Legal moves for', square, '(no prev selection):', legalMoves);
       setPossibleMoves(legalMoves);
-    } else if (piece) {
-      console.log('Cannot select piece (no previous selection) - piece.color:', piece.color, 'currentPlayer:', currentPlayer, 'match:', piece.color === currentPlayer);
     }
   }, [ui.selectedSquare, ui.possibleMoves, boardPosition, currentPlayer, isPlayerTurn, onMove, setSelectedSquare, setPossibleMoves, chess, chessEngine, getLegalMoves, toChessJSSquare, requiresPromotion, showPromotionDialog]);
 
@@ -334,7 +320,6 @@ export function ChessBoard({
       timestamp: Date.now()
     };
     
-    console.log('Drag-drop: Calling onMove with move:', moveToAttempt);
     onMove(moveToAttempt);
   }, [ui.draggedPiece, boardPosition, onMove, chess, chessEngine, toChessJSSquare, requiresPromotion, showPromotionDialog]);
 
@@ -351,7 +336,6 @@ export function ChessBoard({
       timestamp: Date.now()
     };
     
-    console.log('Promotion: Calling onMove with move:', moveToAttempt);
     onMove(moveToAttempt);
 
     // Clean up
@@ -392,9 +376,6 @@ export function ChessBoard({
   const renderSquare = (file: string, rank: string) => {
     const square = getSquareName(file, rank);
     const piece = boardPosition[square];
-    if (square === 'e1' || square === 'e8') {
-      console.log(`Square ${square}:`, piece, 'from boardPosition:', boardPosition);
-    }
     const isSelected = ui.selectedSquare === square;
     const isPossibleMove = ui.possibleMoves.includes(square);
     const isLastMove = false; // TODO: Implement last move highlighting

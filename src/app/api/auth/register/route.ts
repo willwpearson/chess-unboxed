@@ -3,6 +3,9 @@ import { supabaseAdmin } from '@/lib/supabase';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/auth/register');
 
 const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -61,7 +64,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      console.error('Error creating user:', error);
+      log.error('Error creating user', { err: error });
       return NextResponse.json(
         { success: false, error: 'Failed to create user' },
         { status: 500 }
@@ -78,7 +81,7 @@ export async function POST(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Registration error:', error);
+    log.error('Registration error', { err: error });
     
     if (error instanceof z.ZodError) {
       return NextResponse.json(

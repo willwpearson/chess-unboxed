@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getAuthUserId } from '@/lib/server/authUser';
 import { rateLimit } from '@/lib/rateLimit';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/lobbies/[lobbyId]/cancel');
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ lobbyId: string }> }) {
   const { lobbyId } = await params;
@@ -43,7 +46,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .eq('id', lobbyId);
 
   if (updateError) {
-    console.error('Failed to cancel lobby:', updateError);
+    log.error('Failed to cancel lobby', { err: updateError });
     return NextResponse.json({ success: false, error: 'Failed to cancel lobby' }, { status: 500 });
   }
 

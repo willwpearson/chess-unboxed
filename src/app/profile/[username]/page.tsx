@@ -8,6 +8,9 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { User } from '@/hooks/useAuth';
 import { ChevronLeft } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('profile/[username]');
 
 interface ProfilePageProps {
   params: Promise<{ username: string }>;
@@ -45,7 +48,7 @@ export default function UserProfilePage({ params }: ProfilePageProps) {
         }
       } catch (err) {
         setError('Failed to load user profile');
-        console.error('Profile fetch error:', err);
+        log.error('Profile fetch error', { err });
       } finally {
         setLoading(false);
       }

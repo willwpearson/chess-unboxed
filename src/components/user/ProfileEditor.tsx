@@ -20,6 +20,9 @@ import {
   AlertCircle,
   Check
 } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('components/user/ProfileEditor');
 
 interface ProfileEditorProps {
   user: ReturnType<typeof useAuth>['user'];
@@ -233,7 +236,7 @@ export function ProfileEditor({ user, onSave, onCancel, className = '' }: Profil
       }, 3000);
 
     } catch (error) {
-      console.error('Profile update error:', error);
+      log.error('Profile update error', { err: error });
       setErrors({ general: 'An unexpected error occurred. Please try again.' });
     } finally {
       setIsLoading(false);

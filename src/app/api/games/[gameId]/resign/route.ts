@@ -3,6 +3,10 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { getAuthUserId } from '@/lib/server/authUser';
 import { applyRankedResult } from '@/lib/server/applyGameResult';
 import type { PieceColor } from '@/types/game';
+import { createLogger } from '@/lib/logger';
+import { gameLogContext } from '@/lib/server/gameLogContext';
+
+const log = createLogger('api/games/[gameId]/resign');
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;
@@ -47,7 +51,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .eq('id', gameId);
 
   if (updateError) {
-    console.error('Failed to persist resignation:', updateError);
+    log.error('Failed to persist resignation', { err: updateError, ...gameLogContext(game) });
     return NextResponse.json({ success: false, error: 'Failed to resign' }, { status: 500 });
   }
 

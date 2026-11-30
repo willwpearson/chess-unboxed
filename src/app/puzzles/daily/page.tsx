@@ -14,6 +14,9 @@ import { usePuzzleStore } from '@/store/puzzleStore';
 import { useUserStore } from '@/store/userStore';
 import type { ChessMove } from '@/types/game';
 import { ArrowLeft } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('puzzles/daily');
 
 interface DailyPuzzleData {
   puzzleId: string;
@@ -50,7 +53,7 @@ export default function DailyPuzzlePage() {
         loadPuzzle(body.data);
       }
     } catch (err) {
-      console.error('Failed to load daily puzzle:', err);
+      log.error('Failed to load daily puzzle', { err });
       setError('Failed to load the daily puzzle.');
     } finally {
       setLoading(false);
