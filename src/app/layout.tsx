@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/providers';
+import { EnvironmentBanner } from '@/components/ui/EnvironmentBanner';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
@@ -35,6 +36,7 @@ export default function RootLayout({
       <body className="font-sans antialiased bg-surface-base text-fg">
         <Providers>
           <div className="min-h-screen flex flex-col">
+            <EnvironmentBanner />
             {children}
           </div>
         </Providers>

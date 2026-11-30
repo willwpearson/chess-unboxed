@@ -58,11 +58,18 @@ describe('createLogger', () => {
     expect(() => createLogger('x').error('boom')).not.toThrow();
   });
 
+  it('tags server lines with the app environment', () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_ENV', 'staging');
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    consoleSink({ ts: 't', level: 'info', scope: 's', msg: 'm', context: {} });
+    expect(JSON.parse(info.mock.calls[0][0] as string).env).toBe('staging');
+  });
+
   it('writes one JSON line per entry on the server, using the matching console method', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     consoleSink({ ts: 't', level: 'error', scope: 's', msg: 'm', context: { gameId: 'g1' } });
     const line = error.mock.calls[0][0] as string;
-    expect(JSON.parse(line)).toEqual({ ts: 't', level: 'error', scope: 's', msg: 'm', gameId: 'g1' });
+    expect(JSON.parse(line)).toEqual({ ts: 't', level: 'error', env: 'development', scope: 's', msg: 'm', gameId: 'g1' });
     expect(line).not.toContain('\n');
   });
 });
