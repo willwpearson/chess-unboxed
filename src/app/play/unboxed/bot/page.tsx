@@ -11,6 +11,7 @@ import { GameInfo } from '@/components/game/GameInfo';
 import { GameOverModal } from '@/components/game/GameOverModal';
 import { BotConfig, ChessMove } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
+import { pgnInfoForGame } from '@/lib/wrapNotation';
 import { useUserStore } from '@/store/userStore';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -184,6 +185,7 @@ export default function UnboxedBotGamePage() {
             <MoveHistory
               moves={currentGame.moves}
               isWraparoundMode={true}
+              gameInfo={pgnInfoForGame(currentGame)}
             />
           </div>
         </div>

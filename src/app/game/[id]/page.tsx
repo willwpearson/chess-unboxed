@@ -10,6 +10,7 @@ import { GameInfo } from '@/components/game/GameInfo';
 import { GameOverModal } from '@/components/game/GameOverModal';
 import { ChessMove } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
+import { pgnInfoForGame } from '@/lib/wrapNotation';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -174,7 +175,11 @@ export default function MultiplayerGamePage() {
 
           <div className="w-full lg:w-80 space-y-4">
             <GameInfo game={currentGame} />
-            <MoveHistory moves={currentGame.moves} isWraparoundMode={true} />
+            <MoveHistory
+              moves={currentGame.moves}
+              isWraparoundMode={true}
+              gameInfo={pgnInfoForGame(currentGame)}
+            />
           </div>
         </div>
       </div>

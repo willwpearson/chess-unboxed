@@ -30,6 +30,7 @@ import {
   type WrapMove,
   type WrapPosition,
 } from './wrapBoard';
+import { moveToSan } from './wrapNotation';
 
 const CHESSJS_TYPES: Record<string, PieceType> = {
   p: 'pawn', r: 'rook', n: 'knight', b: 'bishop', q: 'queen', k: 'king',
@@ -122,10 +123,12 @@ export class WraparoundChessEngine {
       if (!move) return null; // e.g. promotion to a king or pawn
     }
 
+    const san = moveToSan(this.wrap, move);
     this.wrap = applyMove(this.wrap, move);
     this.history.push(positionKey(this.wrap));
 
     return {
+      san,
       from,
       to,
       piece: move.piece,

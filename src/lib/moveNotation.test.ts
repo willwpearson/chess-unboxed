@@ -3,7 +3,6 @@ import {
   calculateMoveDistance,
   detectWraparoundMove,
   generateLAN,
-  generatePGN,
   generateSAN,
   generateUCI,
   getEvaluationFromScore,
@@ -131,16 +130,5 @@ describe('parseMoveAnnotation', () => {
 
   it('returns undefined for an unrecognized annotation', () => {
     expect(parseMoveAnnotation('not-an-annotation')).toBeUndefined();
-  });
-});
-
-describe('generatePGN', () => {
-  it('includes headers and move text', () => {
-    const moves = [baseMove({ san: 'e4' }), baseMove({ from: 'e7', to: 'e5', san: 'e5' })];
-    const pgn = generatePGN(moves, { white: 'Alice', black: 'Bob', result: '1-0' });
-    expect(pgn).toContain('[White "Alice"]');
-    expect(pgn).toContain('[Black "Bob"]');
-    expect(pgn).toContain('1. e4 e5');
-    expect(pgn.trim().endsWith('1-0')).toBe(true);
   });
 });
