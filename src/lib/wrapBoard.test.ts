@@ -20,6 +20,7 @@ import {
   wrapType,
   type WrapPosition,
 } from './wrapBoard';
+import { presetFen } from './wrapPresets';
 
 // Every count in this file was worked out by hand from docs/WRAP_RULES.md;
 // the comment next to each assertion lists the squares.
@@ -49,7 +50,7 @@ describe('FEN', () => {
   it('round-trips the starting position and arbitrary positions', () => {
     for (const fen of [
       STARTING_FEN,
-      'r3k2r/8/8/8/8/b7/8/R3K2R w KQkq - 0 1',
+      presetFen('castle-blocked-wrap'),
       '4k3/8/8/p6P/8/8/8/4K3 w - a6 0 2',
       '8/8/8/8/8/5q2/8/K6k b - - 37 80',
     ]) {
@@ -98,7 +99,7 @@ describe('piece movement on the cylinder', () => {
 
   it('rook goes the long way round when the short way is blocked', () => {
     // Black pawn on c4. Rightward ray: e4 f4 g4 h4 a4 b4 then c4 (capture).
-    const pos = parseFen('7k/8/8/8/2pR4/8/8/7K w - - 0 1');
+    const pos = parseFen(presetFen('rook-long-way'));
     const rank = targets(pos, 'd4').filter((s) => s[1] === '4');
     expect(rank).toEqual(['a4', 'b4', 'c4', 'e4', 'f4', 'g4', 'h4']);
     const b4 = legalMovesFrom(pos, sq('d4')).find((m) => squareName(m.to) === 'b4')!;
@@ -136,7 +137,7 @@ describe('piece movement on the cylinder', () => {
   });
 
   it('knight jumps across the seam', () => {
-    const pos = parseFen('4k3/8/8/8/8/8/8/N3K3 w - - 0 1');
+    const pos = parseFen(presetFen('knight-seam'));
     expect(targets(pos, 'a1')).toEqual(['b3', 'c2', 'g2', 'h3']);
     const h3 = legalMovesFrom(pos, sq('a1')).find((m) => squareName(m.to) === 'h3')!;
     expect(h3.wrapped).toBe(true);
@@ -160,7 +161,7 @@ describe('piece movement on the cylinder', () => {
   });
 
   it('pawns promote to all four pieces, including on a wrapped capture', () => {
-    const pos = parseFen('7r/P3k3/8/8/8/8/8/4K3 w - - 0 1');
+    const pos = parseFen(presetFen('promotion-wrap'));
     const moves = legalMovesFrom(pos, sq('a7'));
     expect(moves.filter((m) => squareName(m.to) === 'h8').map((m) => m.promotion).sort()).toEqual(
       ['bishop', 'knight', 'queen', 'rook']
@@ -172,26 +173,26 @@ describe('piece movement on the cylinder', () => {
 describe('attacks, check, pins, mate and stalemate across the seam', () => {
   it('rook gives check round the back of the board', () => {
     // White king a4, white pawn c4 blocks the direct line; Rf4 checks via g4 h4.
-    const pos = parseFen('4k3/8/8/8/K1P2r2/8/8/8 w - - 0 1');
+    const pos = parseFen(presetFen('check-round-back'));
     expect(isInCheck(pos)).toBe(true);
     expect(isSquareAttacked(pos.board, sq('a4'), 'black')).toBe(true);
   });
 
   it('a piece is pinned through the seam', () => {
     // Black rook g1 -> h1 -> a1 (white knight) -> b1 (white king). Black knight e1 blocks the direct line.
-    const pos = parseFen('7k/8/8/8/8/8/8/NK2n1r1 w - - 0 1');
+    const pos = parseFen(presetFen('pin-through-seam'));
     expect(isInCheck(pos)).toBe(false);
     expect(targets(pos, 'a1')).toEqual([]);
   });
 
   it('back-rank mate needs the wrapped flight square covered', () => {
-    const open = parseFen('k7/pp6/8/8/8/8/8/4R1K1 w - - 0 1');
+    const open = parseFen(presetFen('back-rank-escape'));
     const afterOpen = play(open, 'e1', 'e8');
     expect(isInCheck(afterOpen)).toBe(true);
     expect(isCheckmate(afterOpen)).toBe(false); // Ka8-h7 across the seam
     expect(targets(afterOpen, 'a8')).toEqual(['h7']);
 
-    const closed = parseFen('k7/pp5p/8/8/8/8/8/4R1K1 w - - 0 1');
+    const closed = parseFen(presetFen('back-rank-mate'));
     expect(isCheckmate(play(closed, 'e1', 'e8'))).toBe(true);
   });
 
@@ -204,14 +205,14 @@ describe('attacks, check, pins, mate and stalemate across the seam', () => {
 
   it('detects a wrap-only stalemate', () => {
     // As above plus Bc3, which covers a1 (b2-a1). Qf2 covers a2 via g2 h2.
-    const pos = parseFen('3k4/8/8/8/8/2b5/5q2/7K w - - 0 1');
+    const pos = parseFen(presetFen('wrap-stalemate'));
     expect(isInCheck(pos)).toBe(false);
     expect(isStalemate(pos)).toBe(true);
   });
 });
 
 describe('castling', () => {
-  const OPEN = 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1';
+  const OPEN = presetFen('castle-open');
 
   it('castles both ways when the path is clear and safe', () => {
     const pos = parseFen(OPEN);
@@ -227,12 +228,12 @@ describe('castling', () => {
 
   it('cannot castle through a square attacked only through the seam', () => {
     // Black bishop a3 hits g1 via h2. Standard chess would allow O-O here.
-    const pos = parseFen('r3k2r/8/8/8/8/b7/8/R3K2R w KQkq - 0 1');
+    const pos = parseFen(presetFen('castle-blocked-wrap'));
     expect(targets(pos, 'e1')).not.toContain('g1');
   });
 
   it('cannot castle out of check', () => {
-    const pos = parseFen('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+    const pos = parseFen(presetFen('castle-open'));
     const checked = { ...pos, board: pos.board.slice() };
     checked.board[sq('e4')] = { type: 'rook', color: 'black' };
     expect(targets(checked, 'e1')).not.toContain('g1');
@@ -262,7 +263,7 @@ describe('castling', () => {
 
 describe('en passant', () => {
   it('captures across the seam', () => {
-    const pos = parseFen('4k3/p7/8/7P/8/8/8/4K3 b - - 0 1');
+    const pos = parseFen(presetFen('ep-edge'));
     const afterPush = play(pos, 'a7', 'a5');
     expect(toFen(afterPush)).toBe('4k3/8/8/p6P/8/8/8/4K3 w - a6 0 2');
     expect(targets(afterPush, 'h5')).toContain('a6');
@@ -280,7 +281,7 @@ describe('en passant', () => {
   });
 
   it('expires after one move', () => {
-    const pos = parseFen('4k3/p7/8/7P/8/8/8/4K3 b - - 0 1');
+    const pos = parseFen(presetFen('ep-edge'));
     const later = play(play(play(pos, 'a7', 'a5'), 'e1', 'e2'), 'e8', 'e7');
     expect(targets(later, 'h5')).not.toContain('a6');
   });
@@ -288,7 +289,7 @@ describe('en passant', () => {
   it('is illegal if it exposes the king', () => {
     // Rank 5: Na5 (shields h5 from the left, round the seam), rc5, Pg5, Kh5.
     // After f7-f5, gxf6 e.p. would clear f5 and g5 and open c5..h5.
-    const pos = parseFen('4k3/5p2/8/N1r3PK/8/8/8/8 b - - 0 1');
+    const pos = parseFen(presetFen('ep-exposes-king'));
     const afterPush = play(pos, 'f7', 'f5');
     expect(afterPush.epSquare).toBe(sq('f6'));
     expect(targets(afterPush, 'g5')).not.toContain('f6');
