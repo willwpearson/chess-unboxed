@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ChessBoard } from './ChessBoard';
+import { useGameStore } from '@/store/gameStore';
+import type { Square } from '@/types/game';
 
 describe('ChessBoard action buttons', () => {
   it('renders Draw and Resign but no Clear button', () => {
@@ -103,5 +106,60 @@ describe('ChessBoard wraparound portal', () => {
     const particles = document.querySelectorAll('[data-testid="portal-particle"]');
     // 2 portals x (6 primary + 3 secondary) particles
     expect(particles.length).toBe(18);
+  });
+});
+
+describe('ChessBoard legalMoves and orientation props', () => {
+  beforeEach(() => {
+    useGameStore.getState().setSelectedSquare(null);
+    useGameStore.getState().setPossibleMoves([]);
+  });
+
+  const squares = () =>
+    Array.from(document.querySelectorAll('[data-square]')).map((el) => el.getAttribute('data-square'));
+
+  it('uses the legalMoves prop instead of the game store', async () => {
+    const legalMoves = vi.fn(() => ['h3', 'b3'] as Square[]);
+    const onMove = vi.fn();
+    render(
+      <ChessBoard
+        fen="4k3/8/8/8/8/8/8/N3K3 w - - 0 1"
+        gameVariant="unboxed"
+        onMove={onMove}
+        legalMoves={legalMoves}
+        currentPlayer="white"
+        isPlayerTurn
+        showActionButtons={false}
+        showTurnIndicator={false}
+      />
+    );
+
+    await userEvent.click(document.querySelector('[data-square="a1"]')!);
+    expect(legalMoves).toHaveBeenCalledWith('a1');
+    expect(useGameStore.getState().ui.possibleMoves).toEqual(['h3', 'b3']);
+
+    await userEvent.click(document.querySelector('[data-square="h3"]')!);
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ from: 'a1', to: 'h3' }));
+  });
+
+  it('renders white at the bottom by default and black at the bottom when flipped', () => {
+    const { rerender } = render(
+      <ChessBoard onMove={vi.fn()} currentPlayer="white" isPlayerTurn showActionButtons={false} showTurnIndicator={false} />
+    );
+    expect(squares()[0]).toBe('a8');
+    expect(squares()[63]).toBe('h1');
+
+    rerender(
+      <ChessBoard
+        onMove={vi.fn()}
+        currentPlayer="white"
+        isPlayerTurn
+        orientation="black"
+        showActionButtons={false}
+        showTurnIndicator={false}
+      />
+    );
+    expect(squares()[0]).toBe('h1');
+    expect(squares()[63]).toBe('a8');
   });
 });

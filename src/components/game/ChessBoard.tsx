@@ -29,6 +29,10 @@ interface ChessBoardProps {
   boardTheme?: 'classic' | 'modern' | 'wood' | 'neon' | 'cyberpunk';
   showActionButtons?: boolean;
   showTurnIndicator?: boolean;
+  /** Legal destinations for a square. Overrides the game store (e.g. boards with no active game). */
+  legalMoves?: (square: Square) => Square[];
+  /** Which side is at the bottom. Defaults to white. */
+  orientation?: PieceColor;
 }
 
 
@@ -48,8 +52,12 @@ export function ChessBoard({
   showCoordinates = true,
   boardTheme = 'classic',
   showActionButtons = true,
-  showTurnIndicator = true
+  showTurnIndicator = true,
+  legalMoves: legalMovesProp,
+  orientation = 'white'
 }: ChessBoardProps) {
+  const ranks = orientation === 'white' ? RANKS : [...RANKS].reverse();
+  const files = orientation === 'white' ? FILES : [...FILES].reverse();
   const { ui, setSelectedSquare, setPossibleMoves, setDraggedPiece, showPromotionDialog, hidePromotionDialog, getLegalMoves: storeLegalMoves } = useGameStore();
   const [draggedElement, setDraggedElement] = useState<HTMLElement | null>(null);
   const [pendingMove, setPendingMove] = useState<{ from: Square; to: Square } | null>(null);
@@ -149,6 +157,10 @@ export function ChessBoard({
   
   // Helper function to get legal moves for a square
   const getLegalMoves = useCallback((square: Square): Square[] => {
+    if (legalMovesProp) {
+      return legalMovesProp(square);
+    }
+
     // Prefer using the store's legal moves function if available (for GameManager integration)  
     if (storeLegalMoves) {
       return storeLegalMoves(square);
@@ -160,7 +172,7 @@ export function ChessBoard({
       const moves = chess.moves({ square: toChessJSSquare(square), verbose: true });
       return moves.map(move => move.to as Square);
     }
-  }, [chess, chessEngine, toChessJSSquare, storeLegalMoves]);
+  }, [chess, chessEngine, toChessJSSquare, storeLegalMoves, legalMovesProp]);
   
   // Helper function to check if a move requires promotion
   const requiresPromotion = useCallback((from: Square, to: Square): boolean => {
@@ -580,8 +592,8 @@ export function ChessBoard({
           {/* Chess Board Grid */}
           <div className="w-full h-full p-3 md:p-4">
             <div className="w-full h-full grid grid-cols-8 gap-0 rounded-lg overflow-hidden shadow-inner">
-              {RANKS.map(rank => 
-                FILES.map(file => renderSquare(file, rank))
+              {ranks.map(rank =>
+                files.map(file => renderSquare(file, rank))
               )}
             </div>
           </div>
@@ -591,7 +603,7 @@ export function ChessBoard({
             <>
               {/* File labels (a-h) at bottom */}
               <div className="absolute bottom-0 left-3 right-3 md:left-4 md:right-4 flex justify-between pointer-events-none">
-                {FILES.map(file => (
+                {files.map(file => (
                   <div key={file} className="w-[12.5%] text-center">
                     <span className="text-xs font-medium text-board-coord-label">{file}</span>
                   </div>
@@ -599,7 +611,7 @@ export function ChessBoard({
               </div>
               {/* Rank labels (1-8) on left */}
               <div className="absolute top-3 bottom-3 md:top-4 md:bottom-4 left-1 flex flex-col justify-between pointer-events-none">
-                {RANKS.map(rank => (
+                {ranks.map(rank => (
                   <div key={rank} className="h-[12.5%] flex items-center">
                     <span className="text-xs font-medium text-board-coord-label">{rank}</span>
                   </div>
