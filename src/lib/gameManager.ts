@@ -190,7 +190,7 @@ export class GameManager {
       if (this.engine instanceof WraparoundChessEngine) {
         moveResult = this.engine.makeMove(from, to, promotion);
         if (moveResult) {
-          algebraicNotation = this.generateAlgebraicNotation(moveResult);
+          algebraicNotation = moveResult.san ?? '';
         }
       } else {
         // Convert promotion piece type to chess.js format
@@ -431,34 +431,6 @@ export class GameManager {
   /**
    * Generate algebraic notation for a move (for wraparound moves)
    */
-  private generateAlgebraicNotation(move: ChessMove): string {
-    // Simplified algebraic notation generation
-    const pieceSymbol = move.piece.type === 'pawn' ? '' : 
-                       move.piece.type.charAt(0).toUpperCase();
-    
-    let notation = pieceSymbol;
-    
-    if (move.captured) {
-      if (move.piece.type === 'pawn') {
-        notation += move.from.charAt(0); // File of capturing pawn
-      }
-      notation += 'x';
-    }
-    
-    notation += move.to;
-    
-    if (move.promotion) {
-      notation += '=' + move.promotion.charAt(0).toUpperCase();
-    }
-    
-    if (move.castling) {
-      notation = move.castling === 'kingside' ? 'O-O' : 'O-O-O';
-    }
-
-    // TODO: Add check/checkmate indicators
-
-    return notation;
-  }
 
   /**
    * End the game with a result and reason

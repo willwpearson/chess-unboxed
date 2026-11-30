@@ -16,10 +16,9 @@ import {
   ScrollText, 
   Download
 } from 'lucide-react';
-import { 
-  formatMoveWithAnnotations, 
-  generatePGN
-} from '@/lib/moveNotation';
+import { formatMoveWithAnnotations } from '@/lib/moveNotation';
+import { generatePgn, replayMoves, type PgnInfo } from '@/lib/wrapNotation';
+import { STARTING_FEN } from '@/lib/wrapBoard';
 import { WraparoundChessEngine } from '@/lib/chessEngine';
 
 interface MoveHistoryProps {
@@ -28,15 +27,11 @@ interface MoveHistoryProps {
   onMoveClick?: (moveIndex: number) => void;
   gamePosition?: GamePosition;
   isWraparoundMode?: boolean;
+  /** Position the moves start from (wrap mode). Defaults to the standard start. */
+  startFen?: string;
   engine?: WraparoundChessEngine;
-  gameInfo?: {
-    white: string;
-    black: string;
-    result: string;
-    date?: string;
-    event?: string;
-    site?: string;
-  };
+  /** Tag values for PGN export; the Export button only shows when given (wrap mode). */
+  gameInfo?: Omit<PgnInfo, 'startFen'>;
   showEvaluations?: boolean;
   showTimings?: boolean;
   showWraparoundInfo?: boolean;
@@ -48,12 +43,24 @@ export function MoveHistory({
   onMoveClick,
   gamePosition,
   isWraparoundMode = false,
+  startFen = STARTING_FEN,
   engine,
   gameInfo,
 }: MoveHistoryProps) {
   // Search/filter UI isn't built yet; these stay fixed until it is.
   const [searchTerm] = useState('');
   const [filterType] = useState<'all' | 'captures' | 'checks' | 'wraparound'>('all');
+
+  // Wrap SAN comes from replaying the game, so disambiguation sees the real
+  // position. Null if the moves don't replay (e.g. a stale client copy).
+  const wrapSans = useMemo(() => {
+    if (!isWraparoundMode) return null;
+    try {
+      return replayMoves(moves, startFen).sans;
+    } catch {
+      return null;
+    }
+  }, [moves, startFen, isWraparoundMode]);
 
   // Format moves with enhanced notation
   const formattedMoves = useMemo(() => {
@@ -65,14 +72,17 @@ export function MoveHistory({
         isWraparoundMode,
         engine
       };
+      const formatted = formatMoveWithAnnotations(move, context);
+      const notation = wrapSans?.[index] ?? move.san ?? formatted.notation;
 
       return {
         ...move,
-        ...formatMoveWithAnnotations(move, context),
+        ...formatted,
+        notation,
         index
       };
     });
-  }, [moves, gamePosition, isWraparoundMode, engine]);
+  }, [moves, gamePosition, isWraparoundMode, engine, wrapSans]);
 
   // Filter moves based on search and filter criteria
   const filteredMoves = useMemo(() => {
@@ -103,10 +113,12 @@ export function MoveHistory({
     });
   }, [formattedMoves, searchTerm, filterType]);
 
+  const canExport = !!gameInfo && wrapSans !== null;
+
   const handleExportPGN = () => {
-    if (!gameInfo) return;
-    
-    const pgn = generatePGN(moves, gameInfo);
+    if (!gameInfo || !canExport) return;
+
+    const pgn = generatePgn(moves, { ...gameInfo, startFen });
     const blob = new Blob([pgn], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -156,7 +168,7 @@ export function MoveHistory({
 
           {/* Compact controls */}
           <div className="flex items-center space-x-1">
-            {gameInfo && (
+            {canExport && (
               <IconButton variant="ghost" size="sm" aria-label="Export PGN" onClick={handleExportPGN} title="Export PGN">
                 <Download size={14} />
               </IconButton>

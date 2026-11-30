@@ -281,6 +281,14 @@ describe('WraparoundChessEngine (wraparound mode)', () => {
     expect(moves).toContainEqual({ from: 'g1', to: 'h3', promotion: undefined });
   });
 
+  it('records wrap-aware SAN on each move', () => {
+    const engine = wrapEngine('4k3/8/8/8/8/7K/8/R1R5 w - - 0 1');
+    // Ra1 reaches h1 through the wrap, so it needs disambiguating from Rc1.
+    expect(engine.makeMove('a1', 'h1')?.san).toBe('Rah1');
+    expect(wrapEngine().makeMove('g1', 'f3')?.san).toBe('Nf3');
+    expect(wrapEngine('k7/pp5p/8/8/8/8/8/4R1K1 w - - 0 1').makeMove('e1', 'e8')?.san).toBe('Re8#');
+  });
+
   it('carries the position across a mode switch', () => {
     const engine = wrapEngine(ROOK_FEN);
     engine.setWraparoundMode(false);

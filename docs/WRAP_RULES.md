@@ -119,8 +119,33 @@ wrapped geometry).
   castling/en passant flags on replay.
 - Move records carry `isWraparound` (the path crossed the seam),
   `wraparoundType`, `wraparoundDistance` and `wraparoundPath` for UI and
-  notation. A wrap-specific SAN scheme is tracked separately (story
-  "Wrap-aware notation").
+  notation.
+
+### Move notation (SAN)
+
+- **Standard SAN, wrap-aware disambiguation.** A move is fully identified by
+  its from and to squares (plus promotion): a rook reaching a square the short
+  or the long way round ends in the same position, so no extra path notation
+  is needed. Disambiguation (`Rah1` vs `Rch1`) is worked out against the
+  *wrap* legal moves, so a rival that only reaches the square across the seam
+  still counts. Order of preference: file, then rank, then full square.
+- **Pawn captures** name the origin file even across the seam: `hxa6`.
+- **Wrap marker (display only).** UIs may append `⟲` to moves whose path
+  crosses the seam, before any `+`/`#` (`Ra1⟲+`). It carries no information
+  needed to read the move, is never written to PGN, and parsers ignore it.
+- **Parsing** accepts `+ # ! ?` suffixes, `e.p.`, `0-0`/`0-0-0`, the wrap
+  marker and over-disambiguation (`Ng1f3`). A pawn move without `x` is a push,
+  never a capture. Unreadable, illegal or ambiguous moves are rejected.
+
+### PGN
+
+- Exported PGN uses plain SAN movetext and the seven-tag roster plus
+  `[Variant "Chess Unboxed"]`. Games that don't start from the standard
+  position add `[SetUp "1"]` and `[FEN "…"]`.
+- Import replays every move under the wrap rules. A missing Variant tag is
+  read as Chess Unboxed; any other Variant is rejected. Comments, variations
+  and NAGs are skipped. Input is capped at 100,000 characters.
+- Implemented in `src/lib/wrapNotation.ts`.
 
 ## 7. Engine contract
 

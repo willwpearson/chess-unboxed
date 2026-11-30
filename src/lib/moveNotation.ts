@@ -1,6 +1,8 @@
 /**
- * Chess Move Notation Utilities
- * Provides comprehensive support for standard and Chess Unboxed move notation
+ * Display helpers for moves (annotations, evaluations, LAN/UCI).
+ *
+ * For Chess Unboxed SAN and PGN use ./wrapNotation: it disambiguates against
+ * the real wrap legal moves. generateSAN here only sees the ChessMove itself.
  */
 
 import { 
@@ -295,52 +297,6 @@ export function formatMoveWithAnnotations(move: ChessMove, context: NotationCont
   }
 
   return result;
-}
-
-/**
- * Generate PGN (Portable Game Notation) from move history
- */
-export function generatePGN(
-  moves: ChessMove[], 
-  gameInfo: {
-    white: string;
-    black: string;
-    result: string;
-    date?: string;
-    event?: string;
-    site?: string;
-  }
-): string {
-  const headers = [
-    `[Event "${gameInfo.event || 'Chess Unboxed Game'}"]`,
-    `[Site "${gameInfo.site || 'Chess Unboxed'}"]`,
-    `[Date "${gameInfo.date || new Date().toISOString().split('T')[0]}"]`,
-    `[White "${gameInfo.white}"]`,
-    `[Black "${gameInfo.black}"]`,
-    `[Result "${gameInfo.result}"]`
-  ];
-
-  // Generate moves with move numbers
-  const moveStrings: string[] = [];
-  for (let i = 0; i < moves.length; i += 2) {
-    const moveNumber = Math.floor(i / 2) + 1;
-    const whiteMove = moves[i];
-    const blackMove = moves[i + 1];
-
-    let moveString = `${moveNumber}.`;
-    
-    if (whiteMove) {
-      moveString += ` ${whiteMove.san || generateSAN(whiteMove, { position: {} as GamePosition, moves, moveIndex: i, isWraparoundMode: false })}`;
-    }
-    
-    if (blackMove) {
-      moveString += ` ${blackMove.san || generateSAN(blackMove, { position: {} as GamePosition, moves, moveIndex: i + 1, isWraparoundMode: false })}`;
-    }
-
-    moveStrings.push(moveString);
-  }
-
-  return `${headers.join('\n')}\n\n${moveStrings.join(' ')} ${gameInfo.result}`;
 }
 
 /**
