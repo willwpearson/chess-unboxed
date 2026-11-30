@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getAuthUserId } from '@/lib/server/authUser';
 import { applyRankedResult } from '@/lib/server/applyGameResult';
+import { createLogger } from '@/lib/logger';
+import { gameLogContext } from '@/lib/server/gameLogContext';
+
+const log = createLogger('api/games/[gameId]/draw-accept');
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;
@@ -44,7 +48,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .eq('id', gameId);
 
   if (updateError) {
-    console.error('Failed to accept draw:', updateError);
+    log.error('Failed to accept draw', { err: updateError, ...gameLogContext(game) });
     return NextResponse.json({ success: false, error: 'Failed to accept draw' }, { status: 500 });
   }
 

@@ -4,6 +4,9 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { signAuthToken } from '@/lib/jwt';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/auth/login');
 
 const loginSchema = z.object({
   identifier: z.string().min(1, 'Email or username is required'),
@@ -111,7 +114,7 @@ export async function POST(request: NextRequest) {
     return response;
 
   } catch (error) {
-    console.error('Login error:', error);
+    log.error('Login error', { err: error });
     
     if (error instanceof z.ZodError) {
       return NextResponse.json(

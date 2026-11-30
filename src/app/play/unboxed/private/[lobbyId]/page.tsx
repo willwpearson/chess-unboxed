@@ -10,6 +10,9 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/Loading';
 import { Copy, Check, ArrowLeft } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('play/unboxed/private/[lobbyId]');
 
 interface LobbyRow {
   id: string;
@@ -111,7 +114,7 @@ export default function PrivateLobbyWaitingRoomPage() {
         setTimeout(() => setCopiedLink(false), 2000);
       }
     } catch (err) {
-      console.error('Failed to copy:', err);
+      log.error('Failed to copy', { err });
     }
   };
 
@@ -121,7 +124,7 @@ export default function PrivateLobbyWaitingRoomPage() {
       await fetch(`/api/lobbies/${params.lobbyId}/cancel`, { method: 'POST', credentials: 'include' });
       router.push('/play/unboxed/private');
     } catch (err) {
-      console.error('Failed to cancel lobby:', err);
+      log.error('Failed to cancel lobby', { err });
       setIsCancelling(false);
     }
   };

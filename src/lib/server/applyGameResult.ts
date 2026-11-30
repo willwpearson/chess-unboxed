@@ -1,5 +1,9 @@
 import { supabaseAdmin } from '@/lib/supabase';
 import { computeRatingDelta, type MatchScore } from '@/lib/elo';
+import { createLogger } from '@/lib/logger';
+import { gameLogContext } from '@/lib/server/gameLogContext';
+
+const log = createLogger('lib/server/applyGameResult');
 
 // Called from every route that can transition a game to 'completed' (see
 // call sites in move/resign/draw-accept/claim-timeout routes) right after
@@ -86,7 +90,7 @@ export async function applyRankedResult(game: CompletedGameRow, winnerId: string
 
   try {
     if (!game.time_control || !game.white_player_id || !game.black_player_id) {
-      console.error('applyRankedResult: ranked game missing time_control/players', game.id);
+      log.error('Ranked game is missing time_control or players', gameLogContext(game));
       return;
     }
 
@@ -114,6 +118,6 @@ export async function applyRankedResult(game: CompletedGameRow, winnerId: string
       .update({ rating_change_white: whiteDelta, rating_change_black: blackDelta })
       .eq('id', game.id);
   } catch (err) {
-    console.error('applyRankedResult failed for game', game.id, err);
+    log.error('applyRankedResult failed', { err, ...gameLogContext(game) });
   }
 }

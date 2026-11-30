@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { createSupabaseAdminMock, ok } from '@/lib/supabase.test-utils';
+import { createSupabaseAdminMock, fail, ok } from '@/lib/supabase.test-utils';
+import { setLogSink, type LogEntry } from '@/lib/logger';
 import { signAuthToken } from '@/lib/jwt';
 
 const supabaseAdminMock = createSupabaseAdminMock();
@@ -111,6 +112,33 @@ describe('POST /api/games/[gameId]/move', () => {
     const updatePayload = updateBuilder.update.mock.calls[0][0];
     expect(updatePayload.turn).toBe('black');
     expect(updatePayload.moves).toHaveLength(1);
+  });
+
+  it('logs the game state when persisting a move fails', async () => {
+    const entries: LogEntry[] = [];
+    const restore = setLogSink((e) => entries.push(e));
+    try {
+      const token = signAuthToken({ userId: WHITE_ID, username: 'white' });
+      const moves = [{ from: 'e2', to: 'e4' }, { from: 'e7', to: 'e5' }];
+      supabaseAdminMock.queueResults([ok(freshGameRow({ moves })), fail('connection reset')]);
+
+      const res = await POST(postRequest({ from: 'g1', to: 'f3' }, token), params());
+      expect(res.status).toBe(500);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        level: 'error',
+        msg: 'Failed to persist move',
+        context: {
+          err: { message: 'connection reset' },
+          attempted: { from: 'g1', to: 'f3' },
+          gameId: 'game-1',
+          moves: 'e2e4 e7e5',
+          moveCount: 2,
+        },
+      });
+    } finally {
+      restore();
+    }
   });
 
   it('rejects bot games, since they are not driven through this endpoint', async () => {

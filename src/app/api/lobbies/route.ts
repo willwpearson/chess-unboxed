@@ -4,6 +4,9 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { getAuthUserId } from '@/lib/server/authUser';
 import { rateLimit } from '@/lib/rateLimit';
 import { generateInviteCode } from '@/lib/inviteCode';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/lobbies');
 
 // Phase 2: private invite-code lobbies. This route creates a lobby; the
 // `games` row it eventually produces is written directly by
@@ -78,7 +81,7 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error || !lobby) {
-    console.error('Failed to create lobby:', error);
+    log.error('Failed to create lobby', { err: error });
     return NextResponse.json({ success: false, error: 'Failed to create lobby' }, { status: 500 });
   }
 

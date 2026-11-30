@@ -11,6 +11,9 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { LoadingSpinner } from '@/components/ui/Loading';
 import { Bot, Infinity, UserPlus, Gamepad2, UserCheck, Play, Sparkles } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('home');
 
 export default function HomePage() {
   const [guestLoading, setGuestLoading] = useState(false);
@@ -31,10 +34,10 @@ export default function HomePage() {
       if (result.success) {
         router.push('/dashboard');
       } else {
-        console.error('Guest access error:', result.error);
+        log.error('Guest access error', { err: result.error });
       }
     } catch (error) {
-      console.error('Guest access error:', error);
+      log.error('Guest access error', { err: error });
     } finally {
       setGuestLoading(false);
     }

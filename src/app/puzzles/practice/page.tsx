@@ -13,6 +13,9 @@ import { usePuzzleStore } from '@/store/puzzleStore';
 import { useUserStore } from '@/store/userStore';
 import type { ChessMove } from '@/types/game';
 import { ArrowLeft } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('puzzles/practice');
 
 export default function PuzzlePracticePage() {
   const router = useRouter();
@@ -35,7 +38,7 @@ export default function PuzzlePracticePage() {
       }
       loadPuzzle(body.data);
     } catch (err) {
-      console.error('Failed to load next puzzle:', err);
+      log.error('Failed to load next puzzle', { err });
       setError('Failed to load the next puzzle.');
     } finally {
       setLoading(false);

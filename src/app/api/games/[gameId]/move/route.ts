@@ -5,6 +5,10 @@ import { loadGameManager, GameReplayError, GameRow } from '@/lib/server/gameSess
 import { getAuthUserId } from '@/lib/server/authUser';
 import { applyRankedResult } from '@/lib/server/applyGameResult';
 import type { PieceColor } from '@/types/game';
+import { createLogger } from '@/lib/logger';
+import { gameLogContext } from '@/lib/server/gameLogContext';
+
+const log = createLogger('api/games/[gameId]/move');
 
 const moveSchema = z.object({
   from: z.string().min(2).max(3),
@@ -103,7 +107,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     manager = loadGameManager(game);
   } catch (err) {
     if (err instanceof GameReplayError) {
-      console.error('Game replay failed:', err);
+      log.error('Game replay failed', { err, ...gameLogContext(game) });
       return NextResponse.json({ success: false, error: 'Game state could not be reconstructed' }, { status: 500 });
     }
     throw err;
@@ -147,7 +151,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const { error: updateError } = await supabaseAdmin.from('games').update(update).eq('id', gameId);
   if (updateError) {
-    console.error('Failed to persist move:', updateError);
+    log.error('Failed to persist move', { err: updateError, attempted: body, ...gameLogContext(game) });
     return NextResponse.json({ success: false, error: 'Failed to persist move' }, { status: 500 });
   }
 

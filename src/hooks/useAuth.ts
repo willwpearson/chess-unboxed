@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('hooks/useAuth');
 
 export interface User {
   id: string;
@@ -192,7 +195,7 @@ export function useAuth(): UseAuthReturn {
         isGuest: false,
       });
     } catch (error) {
-      console.error('Logout error:', error);
+      log.error('Logout error', { err: error });
       // Still clear the state even if the API call fails
       setState({
         user: null,
@@ -227,7 +230,7 @@ export function useAuth(): UseAuthReturn {
     } catch (error) {
       // Only log actual errors, not expected authentication failures
       if (error instanceof Error && !error.message.includes('Not authenticated') && !error.message.includes('No authentication token')) {
-        console.error('Refresh user error:', error);
+        log.error('Refresh user error', { err: error });
       }
       setState({
         user: null,

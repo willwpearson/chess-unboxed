@@ -3,6 +3,10 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { getAuthUserId } from '@/lib/server/authUser';
 import { applyRankedResult } from '@/lib/server/applyGameResult';
 import type { PieceColor } from '@/types/game';
+import { createLogger } from '@/lib/logger';
+import { gameLogContext } from '@/lib/server/gameLogContext';
+
+const log = createLogger('api/games/[gameId]/claim-timeout');
 
 // Either player can call this once they observe (client-side, purely
 // cosmetic ticking) that the opponent's clock has hit zero. The claim is
@@ -62,7 +66,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .eq('id', gameId);
 
   if (updateError) {
-    console.error('Failed to persist timeout claim:', updateError);
+    log.error('Failed to persist timeout claim', { err: updateError, ...gameLogContext(game) });
     return NextResponse.json({ success: false, error: 'Failed to claim timeout' }, { status: 500 });
   }
 

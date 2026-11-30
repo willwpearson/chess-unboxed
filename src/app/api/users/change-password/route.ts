@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/users/change-password');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
 
@@ -55,7 +58,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (fetchError || !user) {
-      console.error('Database error:', fetchError);
+      log.error('Database error', { err: fetchError });
       return NextResponse.json(
         { success: false, error: 'User not found' },
         { status: 404 }
@@ -86,7 +89,7 @@ export async function POST(request: NextRequest) {
       .eq('id', userId);
 
     if (updateError) {
-      console.error('Database error:', updateError);
+      log.error('Database error', { err: updateError });
       return NextResponse.json(
         { success: false, error: 'Failed to update password' },
         { status: 500 }
@@ -100,7 +103,7 @@ export async function POST(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Password change error:', error);
+    log.error('Password change error', { err: error });
     
     if (error instanceof Error && error.message === 'Invalid token') {
       return NextResponse.json(

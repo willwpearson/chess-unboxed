@@ -4,6 +4,9 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { getAuthUserId } from '@/lib/server/authUser';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import type { PieceColor } from '@/types/game';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/lobbies/join');
 
 const joinSchema = z.object({
   code: z.string().min(6).max(6),
@@ -111,7 +114,7 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (gameError || !game) {
-    console.error('Failed to create game from lobby:', gameError);
+    log.error('Failed to create game from lobby', { err: gameError });
     return NextResponse.json({ success: false, error: 'Failed to create game' }, { status: 500 });
   }
 

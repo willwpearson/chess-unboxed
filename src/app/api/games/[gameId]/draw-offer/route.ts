@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getAuthUserId } from '@/lib/server/authUser';
 import type { PieceColor } from '@/types/game';
+import { createLogger } from '@/lib/logger';
+import { gameLogContext } from '@/lib/server/gameLogContext';
+
+const log = createLogger('api/games/[gameId]/draw-offer');
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;
@@ -40,7 +44,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .eq('id', gameId);
 
   if (updateError) {
-    console.error('Failed to record draw offer:', updateError);
+    log.error('Failed to record draw offer', { err: updateError, ...gameLogContext(game) });
     return NextResponse.json({ success: false, error: 'Failed to offer draw' }, { status: 500 });
   }
 

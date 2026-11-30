@@ -11,6 +11,9 @@ import { Badge } from '@/components/ui/Badge';
 import { api } from '@/lib/api';
 import { usePlayer } from '@/hooks';
 import { Trophy, Zap, RefreshCw } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('components/stats/StatsPanel');
 
 interface StatsEntry {
   id: string;
@@ -52,7 +55,7 @@ export function StatsPanel({ onRefresh, isLoading }: StatsProps) {
         setEndlessStats(statsData);
       }
     } catch (error) {
-      console.error('Error fetching endless stats:', error);
+      log.error('Error fetching endless stats', { err: error });
       setError('Failed to fetch stats');
     } finally {
       setIsLoadingStats(false);
@@ -77,14 +80,13 @@ export function StatsPanel({ onRefresh, isLoading }: StatsProps) {
     try {
       const response = await api.createEndlessSession(player.id);
       if (response.success) {
-        console.log('Started endless session:', response.data);
         await fetchEndlessStats();
         alert('Endless session started! Good luck!');
       } else {
         throw new Error(response.error || 'Failed to start endless session');
       }
     } catch (error) {
-      console.error('Error starting endless session:', error);
+      log.error('Error starting endless session', { err: error });
       alert('Failed to start endless session. Please try again.');
     } finally {
       setIsLoadingStats(false);

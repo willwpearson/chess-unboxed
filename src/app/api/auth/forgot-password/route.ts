@@ -4,6 +4,9 @@ import { z } from 'zod';
 import crypto from 'crypto';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import { sendPasswordResetEmail } from '@/lib/email';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/auth/forgot-password');
 
 const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -70,14 +73,14 @@ export async function POST(request: NextRequest) {
         } catch (emailError) {
           // Never let an email-delivery failure change the response shape —
           // that would leak account existence. Log for operational visibility.
-          console.error('Failed to send password reset email:', emailError);
+          log.error('Failed to send password reset email', { err: emailError });
         }
       }
     }
 
     return genericResponse();
   } catch (error) {
-    console.error('Forgot-password error:', error);
+    log.error('Forgot-password error', { err: error });
 
     if (error instanceof z.ZodError) {
       return NextResponse.json(

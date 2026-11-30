@@ -21,7 +21,7 @@ describe('sendPasswordResetEmail', () => {
     delete process.env.RESEND_API_KEY;
     delete process.env.EMAIL_FROM;
     const fetchSpy = vi.spyOn(global, 'fetch');
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
 
     const { sendPasswordResetEmail } = await importEmail();
     await sendPasswordResetEmail('user@example.com', 'https://app.test/reset-password?token=abc');

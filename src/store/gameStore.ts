@@ -6,6 +6,9 @@ import { GameManager, BotManager, createGame, createBotPlayer, createHumanPlayer
 import { loadGameManager, type GameRow } from '@/lib/server/gameSession';
 import { supabase } from '@/lib/supabase';
 import { HEARTBEAT_INTERVAL_MS } from '@/lib/abandonmentConfig';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('store/gameStore');
 
 interface GameStore {
   // Current game state
@@ -84,7 +87,7 @@ export const useGameStore = create<GameStore>()(
             const move = remoteMoves[i];
             const result = gameManager.makeMove(move.from as Square, move.to as Square, move.promotion as any);
             if (!result.isValid) {
-              console.error('Failed to apply remote move:', move, result.error);
+              log.error('Failed to apply remote move', { err: result.error, move });
               break;
             }
           }
@@ -170,7 +173,7 @@ export const useGameStore = create<GameStore>()(
           get().addToHistory(gameManager.getGameState());
           return true;
         } catch (error) {
-          console.error('Failed to initialize game:', error);
+          log.error('Failed to initialize game', { err: error });
           return false;
         }
       },
@@ -181,7 +184,7 @@ export const useGameStore = create<GameStore>()(
           const body = await response.json();
           const row: GameRow & Record<string, any> = body.game;
           if (!row) {
-            console.error('Failed to load game:', body.error);
+            log.error('Failed to load game', { err: body.error });
             return false;
           }
 
@@ -211,7 +214,7 @@ export const useGameStore = create<GameStore>()(
           get().subscribeToGame(gameId);
           return true;
         } catch (error) {
-          console.error('Failed to initialize multiplayer game:', error);
+          log.error('Failed to initialize multiplayer game', { err: error });
           return false;
         }
       },
@@ -270,7 +273,7 @@ export const useGameStore = create<GameStore>()(
               if (gameBody.game) handleRemoteGameUpdate(gameBody.game);
             }
           } catch (error) {
-            console.error('Heartbeat failed:', error);
+            log.error('Heartbeat failed', { err: error });
           }
         }, HEARTBEAT_INTERVAL_MS);
         set({ heartbeatIntervalId });
@@ -319,7 +322,7 @@ export const useGameStore = create<GameStore>()(
             });
             const body = await response.json();
             if (!body.success) {
-              console.warn('Move rejected by server:', body.error);
+              log.warn('Move rejected by server', { err: body.error });
               return false;
             }
 
@@ -327,7 +330,7 @@ export const useGameStore = create<GameStore>()(
             // not a second validation pass.
             const result = gameManager.makeMove(from, to, promotion as any);
             if (!result.isValid) {
-              console.error('Local replay of a server-confirmed move failed unexpectedly:', result.error);
+              log.error('Local replay of a server-confirmed move failed unexpectedly', { err: result.error });
               return false;
             }
 
@@ -337,22 +340,17 @@ export const useGameStore = create<GameStore>()(
             get().clearUI();
             return true;
           } catch (error) {
-            console.error('Move failed:', error);
+            log.error('Move failed', { err: error });
             return false;
           }
         }
 
         try {
           // Make player move
-          const currentGameState = gameManager.getGameState();
-          console.log('GameStore: calling gameManager.makeMove with:', { from, to, promotion });
-          console.log('GameManager current turn:', currentGameState.position.turn);
-          console.log('GameManager current game state:', currentGameState);
           const result = gameManager.makeMove(from, to, promotion as any);
-          console.log('GameManager makeMove result:', result);
           
           if (!result.isValid) {
-            console.warn('Invalid move:', result.error);
+            log.warn('Invalid move', { err: result.error });
             return false;
           }
 
@@ -370,34 +368,29 @@ export const useGameStore = create<GameStore>()(
           }
 
           // Make bot move if it's bot's turn
-          console.log('Bot move check - botManager:', !!botManager, 'turn:', updatedGameState.position.turn, 'gameOver:', gameManager.isGameOver());
           if (botManager && updatedGameState.position.turn === 'black' && !gameManager.isGameOver()) {
-            console.log('Making bot move...');
             setTimeout(async () => {
               try {
                 const botMove = await botManager.generateMove();
-                console.log('Bot generated move:', botMove);
                 if (botMove) {
                   const botResult = gameManager.makeMove(botMove.from, botMove.to, botMove.promotion);
-                  console.log('Bot move result:', botResult);
                   if (botResult.isValid) {
                     const finalGameState = gameManager.getGameState();
-                    console.log('Bot move completed - final game state turn:', finalGameState.position.turn, 'status:', finalGameState.status);
                     set({ currentGame: finalGameState });
                     get().addToHistory(finalGameState);
                   } else {
-                    console.log('Bot move was invalid:', botResult.error);
+                    log.error('Bot produced an invalid move', { err: botResult.error, move: botMove, fen: gameManager.getFEN() });
                   }
                 }
               } catch (error) {
-                console.error('Bot move failed:', error);
+                log.error('Bot move failed', { err: error });
               }
             }, 100); // Small delay for better UX
           }
 
           return true;
         } catch (error) {
-          console.error('Move failed:', error);
+          log.error('Move failed', { err: error });
           return false;
         }
       },
@@ -414,7 +407,7 @@ export const useGameStore = create<GameStore>()(
             });
             const body = await response.json();
             if (!body.success) {
-              console.warn('Resign failed:', body.error);
+              log.warn('Resign failed', { err: body.error });
               return;
             }
             gameManager.resign(myColor);
@@ -422,7 +415,7 @@ export const useGameStore = create<GameStore>()(
             set({ currentGame: updatedGameState });
             get().addToHistory(updatedGameState);
           } catch (error) {
-            console.error('Resign failed:', error);
+            log.error('Resign failed', { err: error });
           }
           return;
         }
@@ -447,12 +440,12 @@ export const useGameStore = create<GameStore>()(
             });
             const body = await response.json();
             if (!body.success) {
-              console.warn('Draw offer failed:', body.error);
+              log.warn('Draw offer failed', { err: body.error });
               return;
             }
             set({ drawOfferedBy: myColor });
           } catch (error) {
-            console.error('Draw offer failed:', error);
+            log.error('Draw offer failed', { err: error });
           }
           return;
         }
@@ -475,7 +468,7 @@ export const useGameStore = create<GameStore>()(
           });
           const body = await response.json();
           if (!body.success) {
-            console.warn('Accept draw failed:', body.error);
+            log.warn('Accept draw failed', { err: body.error });
             return;
           }
           gameManager.offerDraw();
@@ -483,7 +476,7 @@ export const useGameStore = create<GameStore>()(
           set({ currentGame: updatedGameState, drawOfferedBy: null });
           get().addToHistory(updatedGameState);
         } catch (error) {
-          console.error('Accept draw failed:', error);
+          log.error('Accept draw failed', { err: error });
         }
       },
 

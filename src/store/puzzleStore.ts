@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import type { PieceColor, PieceType, Square } from '@/types/game';
 import { useGameStore } from './gameStore';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('store/puzzleStore');
 
 // Puzzle-session bookkeeping layered on top of useGameStore's gameManager
 // (see gameStore.initPuzzle). This store never re-validates a solution
@@ -108,7 +111,7 @@ export const usePuzzleStore = create<PuzzleStore>()((set, get) => ({
 
       set({ status: 'correct-continue', moveIndex: moveIndex + 2 });
     } catch (error) {
-      console.error('Puzzle attempt failed:', error);
+      log.error('Puzzle attempt failed', { err: error });
       set({ status: 'idle' });
     }
   },

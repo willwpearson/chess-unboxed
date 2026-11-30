@@ -5,6 +5,9 @@ import { createGame } from '@/lib/gameManager';
 import { getAuthUserId } from '@/lib/server/authUser';
 import { applyPuzzleResult } from '@/lib/server/applyPuzzleResult';
 import type { PieceType, Player, Square } from '@/types/game';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/puzzles/[puzzleId]/attempt');
 
 // Server-authoritative puzzle-solution verification. One move per call,
 // stateless — the server never trusts a client-held board state, it always
@@ -124,7 +127,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const prior = solutionMoves[i];
     const replay = manager.makeMove(prior.from, prior.to, prior.promotion);
     if (!replay.isValid) {
-      console.error('Puzzle solution prefix failed to replay:', puzzleId, i, replay.error);
+      log.error('Puzzle solution prefix failed to replay', { err: replay.error, puzzleId, moveIndex: i });
       return NextResponse.json({ success: false, error: 'Puzzle data could not be replayed' }, { status: 500 });
     }
   }
@@ -148,7 +151,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const opponentReplyMove = solutionMoves[body.moveIndex + 1];
     const replyResult = manager.makeMove(opponentReplyMove.from, opponentReplyMove.to, opponentReplyMove.promotion);
     if (!replyResult.isValid) {
-      console.error('Puzzle opponent reply failed to replay:', puzzleId, body.moveIndex + 1, replyResult.error);
+      log.error('Puzzle opponent reply failed to replay', { err: replyResult.error, puzzleId, moveIndex: body.moveIndex + 1 });
       return NextResponse.json({ success: false, error: 'Puzzle data could not be replayed' }, { status: 500 });
     }
 

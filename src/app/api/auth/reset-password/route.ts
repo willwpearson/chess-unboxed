@@ -4,6 +4,9 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import crypto from 'crypto';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('api/auth/reset-password');
 
 const resetPasswordSchema = z.object({
   token: z.string().min(1, 'Token is required'),
@@ -78,7 +81,7 @@ export async function POST(request: NextRequest) {
       timestamp: Date.now(),
     });
   } catch (error) {
-    console.error('Reset-password error:', error);
+    log.error('Reset-password error', { err: error });
 
     if (error instanceof z.ZodError) {
       return NextResponse.json(
