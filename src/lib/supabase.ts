@@ -23,13 +23,19 @@ if (isDevMode) {
   // Client for public operations (client-side)
   supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-  // Admin client for server-side operations (with service role key)
-  supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false
-    }
-  });
+  // Admin client for server-side operations (with service role key). The
+  // service role key is not NEXT_PUBLIC_, so it is undefined in the browser and
+  // createClient would throw "supabaseKey is required" when a client component
+  // imports this module for Realtime. Only build it on the server.
+  supabaseAdmin =
+    typeof window === 'undefined'
+      ? createClient(supabaseUrl, supabaseServiceKey, {
+          auth: {
+            autoRefreshToken: false,
+            persistSession: false
+          }
+        })
+      : null;
 }
 
 export { supabase, supabaseAdmin };
