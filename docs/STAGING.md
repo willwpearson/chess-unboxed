@@ -8,8 +8,13 @@ real Realtime before it reaches production.
 |---|---|---|---|---|
 | Production | `main` | Production | production | `production` |
 | Staging | `staging` | Preview (branch-scoped env vars) | **staging** | `staging` |
-| Other previews | any PR branch | Preview | none configured | `preview` |
+| Other previews | manual `vercel` CLI deploys only | Preview | none configured | `preview` |
 | Local | — | — | your choice / dev mode | `development` |
+
+Vercel only builds `main` and `staging` from Git (`git.deploymentEnabled` in
+`vercel.json`). Pushes to other branches, including PR branches, don't deploy;
+the GitHub Actions CI job (`npm run build`) is the build check for PRs. To
+test a branch on Vercel, push it to `staging`.
 
 `NEXT_PUBLIC_APP_ENV` is derived at build time from Vercel's `VERCEL_ENV` and
 `VERCEL_GIT_COMMIT_REF` (`src/lib/appEnv.ts`, wired in `next.config.ts`).
