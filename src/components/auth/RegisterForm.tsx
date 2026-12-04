@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { passwordError } from '@/lib/passwordPolicy';
 
 interface RegisterFormProps {
   onSuccess?: () => void;
@@ -34,8 +35,9 @@ export function RegisterForm({ onSuccess, onSwitchToLogin }: RegisterFormProps) 
       return false;
     }
     
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters long');
+    const pwError = passwordError(formData.password);
+    if (pwError) {
+      setError(pwError);
       return false;
     }
 

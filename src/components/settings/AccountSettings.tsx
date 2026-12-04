@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/hooks/useAuth';
 import { createLogger } from '@/lib/logger';
+import { passwordError } from '@/lib/passwordPolicy';
 
 const log = createLogger('components/settings/AccountSettings');
 
@@ -46,10 +47,11 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
       errors.currentPassword = 'Current password is required';
     }
 
-    if (!passwordData.newPassword) {
-      errors.newPassword = 'New password is required';
-    } else if (passwordData.newPassword.length < 8) {
-      errors.newPassword = 'Password must be at least 8 characters';
+    const newPasswordError = passwordData.newPassword
+      ? passwordError(passwordData.newPassword)
+      : 'New password is required';
+    if (newPasswordError) {
+      errors.newPassword = newPasswordError;
     }
 
     if (!passwordData.confirmPassword) {
