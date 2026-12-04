@@ -5,6 +5,8 @@ import confetti from 'canvas-confetti';
 import { Modal } from '@/components/ui/Modal';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
+import { RatingDelta } from '@/components/ui/RatingDelta';
+import type { RatingResult } from '@/lib/ratingResult';
 import { GameEndReason, GameResult, PieceColor } from '@/types/game';
 
 interface GameOverModalProps {
@@ -15,6 +17,12 @@ interface GameOverModalProps {
   /** The viewing player's color, used to phrase the result from "you" won/lost/drew. */
   perspective: PieceColor;
   onNewGame?: () => void;
+  /**
+   * The viewer's rating change for a rated game. Usually arrives a moment
+   * after the modal opens (the server writes it after ending the game), so
+   * the modal shows it whenever this prop fills in. Omit for unrated games.
+   */
+  ratingResult?: RatingResult | null;
 }
 
 type Outcome = 'won' | 'lost' | 'drew';
@@ -24,7 +32,7 @@ function getOutcome(result: GameResult, perspective: PieceColor): Outcome {
   return result === `${perspective}-wins` ? 'won' : 'lost';
 }
 
-export function GameOverModal({ isOpen, onClose, result, endReason, perspective, onNewGame }: GameOverModalProps) {
+export function GameOverModal({ isOpen, onClose, result, endReason, perspective, onNewGame, ratingResult }: GameOverModalProps) {
   const outcome = getOutcome(result, perspective);
 
   useEffect(() => {
@@ -42,6 +50,15 @@ export function GameOverModal({ isOpen, onClose, result, endReason, perspective,
 
         {endReason && (
           <p className="text-fg-secondary capitalize">{endReason.replace(/-/g, ' ')}</p>
+        )}
+
+        {ratingResult && (
+          <p className="flex items-center justify-center gap-2 text-fg-secondary" data-testid="rating-result">
+            <span className="capitalize">
+              {ratingResult.timeControl ? `${ratingResult.timeControl} rating` : 'Rating'}
+            </span>
+            <RatingDelta delta={ratingResult.delta} size="md" showZero />
+          </p>
         )}
 
         <div className="flex items-center justify-center gap-3">

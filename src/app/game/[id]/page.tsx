@@ -29,6 +29,7 @@ export default function MultiplayerGamePage() {
     currentGame,
     myColor,
     drawOfferedBy,
+    myRatingResult,
     initializeMultiplayerGame,
     unsubscribeFromGame,
     makeMove,
@@ -193,6 +194,7 @@ export default function MultiplayerGamePage() {
         result={currentGame.result}
         endReason={currentGame.endReason}
         perspective={myColor}
+        ratingResult={myRatingResult}
         onNewGame={() => router.push('/dashboard')}
       />
     </div>
