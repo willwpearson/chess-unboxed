@@ -44,6 +44,16 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-04 — Draw decline & rematch (M2)
+
+- Draw offers can now be declined (`POST /api/games/[id]/draw-decline`). The decline is a conditional update on `draw_offered_by`, so it can't clear an offer that changed in the meantime. The offerer's client infers "declined" when its own offer disappears while the game is still `in_progress`. No separate column is needed.
+- Rematch is a handshake stored on the finished game: `rematch_offered_by` (who asked) and `rematch_game_id` (the game it became). Migration `0010` adds both as nullable FKs.
+  - Routes: `rematch-offer`, `rematch-accept` and `rematch-decline`. Offering when the opponent has already offered accepts their offer.
+  - `createRematch` (`src/lib/server/rematch.ts`) inserts the new game first, because `rematch_game_id` is an FK. It then links it with a conditional update: the offer must still be from the same player and no rematch can be linked yet. If that update loses a race or fails, the new game is deleted. Two accepts racing each other therefore produce exactly one rematch.
+  - The rematch keeps the mode, variant and time control, swaps colours and starts fresh clocks. Bot games are excluded.
+  - Both clients navigate to the new game when `rematch_game_id` arrives over realtime.
+- Shared route preamble: `loadGameForPlayer` (`src/lib/server/playerGame.ts`) handles auth, loading the game, the player check and colour.
+
 ### Session: 2026-09-09 — Phase 7
 
 Done:

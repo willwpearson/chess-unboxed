@@ -28,6 +28,8 @@ const PUBLIC_GAME_COLUMNS = [
   'black_time_ms',
   'last_move_at',
   'draw_offered_by',
+  'rematch_offered_by',
+  'rematch_game_id',
   'rating_change_white',
   'rating_change_black',
 ].join(', ');

@@ -118,4 +118,22 @@ describe('GameOverModal', () => {
     );
     expect(screen.getByText('+7')).toBeInTheDocument();
   });
+
+  it('shows rematch controls for online games only', async () => {
+    const onOffer = vi.fn();
+    const { rerender } = render(
+      <GameOverModal
+        isOpen
+        onClose={vi.fn()}
+        result="draw"
+        perspective="white"
+        rematch={{ status: 'available', onOffer, onAccept: vi.fn(), onDecline: vi.fn() }}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+    expect(onOffer).toHaveBeenCalledTimes(1);
+
+    rerender(<GameOverModal isOpen onClose={vi.fn()} result="draw" perspective="white" />);
+    expect(screen.queryByTestId('rematch-controls')).not.toBeInTheDocument();
+  });
 });

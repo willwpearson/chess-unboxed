@@ -121,6 +121,10 @@ export const games = pgTable('games', {
   ratingChangeBlack: integer('rating_change_black'),
   lastMoveAt: timestamp('last_move_at', { withTimezone: true }),
   drawOfferedBy: uuid('draw_offered_by').references(() => users.id),
+  // Rematch handshake: set by the first player to ask; when the other accepts,
+  // the new game's id is written to rematchGameId (once only) and the offer clears.
+  rematchOfferedBy: uuid('rematch_offered_by').references(() => users.id),
+  rematchGameId: uuid('rematch_game_id').references((): AnyPgColumn => games.id),
   // Phase 4: heartbeat-based abandonment detection (src/lib/server/abandonment.ts).
   // Null means "never seen" (e.g. bot games, or rows created before this
   // column existed) and is deliberately never treated as stale/forfeitable.

@@ -100,4 +100,84 @@ describe('gameStore multiplayer rating result', () => {
     useGameStore.getState().unsubscribeFromGame();
     expect(useGameStore.getState().myRatingResult).toBeNull();
   });
+
+  it("exposes the opponent's draw offer and declines it", async () => {
+    mockGameFetch(gameRow({ draw_offered_by: BLACK_ID }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+    expect(useGameStore.getState().drawOfferedBy).toBe('black');
+
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await useGameStore.getState().declineDraw();
+
+    expect(fetchMock).toHaveBeenCalledWith(`/api/games/${GAME_ID}/draw-decline`, expect.objectContaining({ method: 'POST' }));
+    expect(useGameStore.getState().drawOfferedBy).toBeNull();
+  });
+
+  it('tells the offerer their draw was declined, and keeps the notice across later updates', async () => {
+    mockGameFetch(gameRow({ draw_offered_by: WHITE_ID }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+
+    realtimeHandler!({ new: gameRow({ draw_offered_by: null }) });
+    expect(useGameStore.getState().drawDeclined).toBe(true);
+
+    realtimeHandler!({ new: gameRow({ draw_offered_by: null, white_time_ms: 290000 }) });
+    expect(useGameStore.getState().drawDeclined).toBe(true);
+  });
+
+  it('tracks a rematch offer from the opponent and the game it turns into', async () => {
+    mockGameFetch(gameRow({ status: 'completed', winner_id: WHITE_ID }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+
+    realtimeHandler!({ new: gameRow({ status: 'completed', winner_id: WHITE_ID, rematch_offered_by: BLACK_ID }) });
+    expect(useGameStore.getState().rematchOfferedBy).toBe('black');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ success: true, data: { gameId: 'game-2' } }), { status: 200 }))
+    );
+    await useGameStore.getState().acceptRematch();
+    expect(useGameStore.getState().rematchGameId).toBe('game-2');
+  });
+
+  it('records my rematch offer, then flags it as declined when it disappears', async () => {
+    mockGameFetch(gameRow({ status: 'completed', winner_id: WHITE_ID }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ success: true, data: { gameId: null } }), { status: 200 }))
+    );
+    await useGameStore.getState().offerRematch();
+    expect(useGameStore.getState().rematchOfferedBy).toBe('white');
+
+    realtimeHandler!({ new: gameRow({ status: 'completed', winner_id: WHITE_ID, rematch_offered_by: null }) });
+    expect(useGameStore.getState().rematchDeclined).toBe(true);
+    expect(useGameStore.getState().rematchOfferedBy).toBeNull();
+  });
+
+  it('jumps straight to the new game when offering accepts a standing offer', async () => {
+    mockGameFetch(gameRow({ status: 'completed', winner_id: WHITE_ID, rematch_offered_by: BLACK_ID }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ success: true, data: { gameId: 'game-2' } }), { status: 200 }))
+    );
+    await useGameStore.getState().offerRematch();
+    expect(useGameStore.getState().rematchGameId).toBe('game-2');
+  });
+
+  it('leaves state alone when a game action fails', async () => {
+    mockGameFetch(gameRow({ status: 'completed', winner_id: WHITE_ID, rematch_offered_by: BLACK_ID }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ success: false, error: 'nope' }), { status: 409 }))
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await useGameStore.getState().declineRematch();
+    expect(useGameStore.getState().rematchOfferedBy).toBe('black');
+  });
 });
