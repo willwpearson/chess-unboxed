@@ -8,8 +8,36 @@ import { supabase } from '@/lib/supabase';
 import { HEARTBEAT_INTERVAL_MS } from '@/lib/abandonmentConfig';
 import { createLogger } from '@/lib/logger';
 import { ratingResultFromRow, type RatingResult } from '@/lib/ratingResult';
+import { declinedOffers, offerStateFromRow, type OfferState } from '@/lib/gameOffers';
 
 const log = createLogger('store/gameStore');
+
+const NO_OFFERS: OfferState & { drawDeclined: boolean; rematchDeclined: boolean } = {
+  drawOfferedBy: null,
+  rematchOfferedBy: null,
+  rematchGameId: null,
+  drawDeclined: false,
+  rematchDeclined: false,
+};
+
+/**
+ * POSTs a /api/games/[id]/<action> request. Returns the response's `data`
+ * (or `{}`) on success, null on failure; failures are logged, not thrown.
+ */
+async function postGameAction(gameId: string, action: string): Promise<Record<string, any> | null> {
+  try {
+    const response = await fetch(`/api/games/${gameId}/${action}`, { method: 'POST', credentials: 'include' });
+    const body = await response.json();
+    if (!body.success) {
+      log.warn(`Game action ${action} failed`, { err: body.error });
+      return null;
+    }
+    return body.data ?? {};
+  } catch (error) {
+    log.error(`Game action ${action} failed`, { err: error });
+    return null;
+  }
+}
 
 interface GameStore {
   // Current game state
@@ -25,6 +53,12 @@ interface GameStore {
   drawOfferedBy: PieceColor | null;
   /** This player's rating change once the server has applied it (rated games only). */
   myRatingResult: RatingResult | null;
+  rematchOfferedBy: PieceColor | null;
+  /** Set once a rematch is accepted; the game page navigates to it. */
+  rematchGameId: string | null;
+  /** My last draw / rematch offer was declined (cleared when I offer again). */
+  drawDeclined: boolean;
+  rematchDeclined: boolean;
   heartbeatIntervalId: ReturnType<typeof setInterval> | null;
 
   // UI state
@@ -40,6 +74,10 @@ interface GameStore {
   resignGame: () => Promise<void>;
   offerDraw: () => Promise<void>;
   acceptDraw: () => Promise<void>;
+  declineDraw: () => Promise<void>;
+  offerRematch: () => Promise<void>;
+  acceptRematch: () => Promise<void>;
+  declineRematch: () => Promise<void>;
   getLegalMoves: (square: Square) => Square[];
   getCurrentFEN: () => string | null;
   
@@ -112,6 +150,9 @@ export const useGameStore = create<GameStore>()(
         }
 
         const updatedGameState = gameManager.getGameState();
+        const previous = get();
+        const offers = offerStateFromRow(row);
+        const declined = declinedOffers(previous, offers, row, previous.myColor);
         set({
           currentGame: {
             ...updatedGameState,
@@ -120,10 +161,11 @@ export const useGameStore = create<GameStore>()(
               black: { ...updatedGameState.players.black, timeRemaining: row.black_time_ms ?? updatedGameState.players.black.timeRemaining },
             },
           },
-          drawOfferedBy: row.draw_offered_by
-            ? (row.draw_offered_by === row.white_player_id ? 'white' : 'black')
-            : null,
-          myRatingResult: ratingResultFromRow(row, get().myColor),
+          ...offers,
+          // Sticky until I offer again, so the notice survives later updates.
+          drawDeclined: (declined.drawDeclined || previous.drawDeclined) && row.status === 'in_progress',
+          rematchDeclined: declined.rematchDeclined || (previous.rematchDeclined && offers.rematchOfferedBy === null),
+          myRatingResult: ratingResultFromRow(row, previous.myColor),
         });
         get().addToHistory(updatedGameState);
       };
@@ -136,8 +178,8 @@ export const useGameStore = create<GameStore>()(
       activeGameId: null,
       myColor: null,
       realtimeChannel: null,
-      drawOfferedBy: null,
       myRatingResult: null,
+      ...NO_OFFERS,
       heartbeatIntervalId: null,
       ui: initialUIState,
 
@@ -210,9 +252,8 @@ export const useGameStore = create<GameStore>()(
             currentGame: gameManager.getGameState(),
             activeGameId: gameId,
             myColor,
-            drawOfferedBy: row.draw_offered_by
-              ? (row.draw_offered_by === row.white_player_id ? 'white' : 'black')
-              : null,
+            ...NO_OFFERS,
+            ...offerStateFromRow(row),
             myRatingResult: ratingResultFromRow(row, myColor),
           });
 
@@ -256,7 +297,7 @@ export const useGameStore = create<GameStore>()(
           myColor: puzzle.sideToMove,
           realtimeChannel: null,
           heartbeatIntervalId: null,
-          drawOfferedBy: null,
+          ...NO_OFFERS,
           myRatingResult: null,
         });
         get().clearUI();
@@ -312,7 +353,7 @@ export const useGameStore = create<GameStore>()(
         if (heartbeatIntervalId) {
           clearInterval(heartbeatIntervalId);
         }
-        set({ realtimeChannel: null, activeGameId: null, myColor: null, drawOfferedBy: null, myRatingResult: null, heartbeatIntervalId: null });
+        set({ realtimeChannel: null, activeGameId: null, myColor: null, ...NO_OFFERS, myRatingResult: null, heartbeatIntervalId: null });
       },
 
       makeMove: async (from: Square, to: Square, promotion?: string): Promise<boolean> => {
@@ -450,7 +491,7 @@ export const useGameStore = create<GameStore>()(
               log.warn('Draw offer failed', { err: body.error });
               return;
             }
-            set({ drawOfferedBy: myColor });
+            set({ drawOfferedBy: myColor, drawDeclined: false });
           } catch (error) {
             log.error('Draw offer failed', { err: error });
           }
@@ -484,6 +525,44 @@ export const useGameStore = create<GameStore>()(
           get().addToHistory(updatedGameState);
         } catch (error) {
           log.error('Accept draw failed', { err: error });
+        }
+      },
+
+      declineDraw: async () => {
+        const { activeGameId } = get();
+        if (!activeGameId) return;
+        if (await postGameAction(activeGameId, 'draw-decline')) {
+          set({ drawOfferedBy: null });
+        }
+      },
+
+      offerRematch: async () => {
+        const { activeGameId, myColor } = get();
+        if (!activeGameId) return;
+        const data = await postGameAction(activeGameId, 'rematch-offer');
+        if (!data) return;
+        // The opponent had already asked, so this started the rematch.
+        if (data.gameId) {
+          set({ rematchGameId: data.gameId, rematchOfferedBy: null });
+        } else {
+          set({ rematchOfferedBy: myColor, rematchDeclined: false });
+        }
+      },
+
+      acceptRematch: async () => {
+        const { activeGameId } = get();
+        if (!activeGameId) return;
+        const data = await postGameAction(activeGameId, 'rematch-accept');
+        if (data?.gameId) {
+          set({ rematchGameId: data.gameId, rematchOfferedBy: null });
+        }
+      },
+
+      declineRematch: async () => {
+        const { activeGameId } = get();
+        if (!activeGameId) return;
+        if (await postGameAction(activeGameId, 'rematch-decline')) {
+          set({ rematchOfferedBy: null });
         }
       },
 

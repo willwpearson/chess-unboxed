@@ -39,4 +39,28 @@ describe('devDb', () => {
     expect(all[0].id).toBe(originalId);
     expect(all[0].rating).toBe(1234);
   });
+
+  it('is(col, null) matches null and unset columns, and works on conditional updates', async () => {
+    await devDb.from('games').insert({ id: 'is-test-unset' });
+    await devDb.from('games').insert({ id: 'is-test-linked', rematch_game_id: 'g2' });
+
+    const { data: unlinked } = await devDb.from('games').update({ rematch_offered_by: 'u1' }).eq('id', 'is-test-unset').is('rematch_game_id', null).select('id');
+    expect(unlinked).toHaveLength(1);
+
+    const { data: linked } = await devDb.from('games').update({ rematch_offered_by: 'u1' }).eq('id', 'is-test-linked').is('rematch_game_id', null).select('id');
+    expect(linked).toHaveLength(0);
+  });
+
+  it('delete removes only the matching rows', async () => {
+    await devDb.from('games').insert({ id: 'delete-me' });
+    await devDb.from('games').insert({ id: 'keep-me' });
+
+    const { data: removed } = await devDb.from('games').delete().eq('id', 'delete-me');
+    expect(removed).toHaveLength(1);
+
+    const { data: remaining } = await devDb.from('games').select('*').eq('id', 'delete-me');
+    expect(remaining).toHaveLength(0);
+    const { data: kept } = await devDb.from('games').select('*').eq('id', 'keep-me');
+    expect(kept).toHaveLength(1);
+  });
 });

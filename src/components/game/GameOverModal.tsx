@@ -7,6 +7,7 @@ import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { RatingDelta } from '@/components/ui/RatingDelta';
 import type { RatingResult } from '@/lib/ratingResult';
+import { RematchControls, type RematchControlsProps } from './RematchControls';
 import { GameEndReason, GameResult, PieceColor } from '@/types/game';
 
 interface GameOverModalProps {
@@ -23,6 +24,8 @@ interface GameOverModalProps {
    * the modal shows it whenever this prop fills in. Omit for unrated games.
    */
   ratingResult?: RatingResult | null;
+  /** Online games only: rematch handshake state and handlers. */
+  rematch?: RematchControlsProps;
 }
 
 type Outcome = 'won' | 'lost' | 'drew';
@@ -32,7 +35,7 @@ function getOutcome(result: GameResult, perspective: PieceColor): Outcome {
   return result === `${perspective}-wins` ? 'won' : 'lost';
 }
 
-export function GameOverModal({ isOpen, onClose, result, endReason, perspective, onNewGame, ratingResult }: GameOverModalProps) {
+export function GameOverModal({ isOpen, onClose, result, endReason, perspective, onNewGame, ratingResult, rematch }: GameOverModalProps) {
   const outcome = getOutcome(result, perspective);
 
   useEffect(() => {
@@ -59,6 +62,12 @@ export function GameOverModal({ isOpen, onClose, result, endReason, perspective,
             </span>
             <RatingDelta delta={ratingResult.delta} size="md" showZero />
           </p>
+        )}
+
+        {rematch && (
+          <div className="flex justify-center" data-testid="rematch-controls">
+            <RematchControls {...rematch} />
+          </div>
         )}
 
         <div className="flex items-center justify-center gap-3">

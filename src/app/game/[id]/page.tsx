@@ -18,6 +18,8 @@ import { Badge } from '@/components/ui/Badge';
 import { LoadingSpinner } from '@/components/ui/Loading';
 import { ArrowLeft, Users } from 'lucide-react';
 import { createLogger } from '@/lib/logger';
+import { RematchControls } from '@/components/game/RematchControls';
+import { rematchStatus } from '@/lib/gameOffers';
 
 const log = createLogger('game/[id]');
 
@@ -30,12 +32,20 @@ export default function MultiplayerGamePage() {
     myColor,
     drawOfferedBy,
     myRatingResult,
+    rematchOfferedBy,
+    rematchGameId,
+    drawDeclined,
+    rematchDeclined,
     initializeMultiplayerGame,
     unsubscribeFromGame,
     makeMove,
     resignGame,
     offerDraw,
     acceptDraw,
+    declineDraw,
+    offerRematch,
+    acceptRematch,
+    declineRematch,
     getCurrentFEN,
   } = useGameStore();
 
@@ -58,6 +68,8 @@ export default function MultiplayerGamePage() {
     }
 
     let cancelled = false;
+    // A rematch reuses this page with a new id, so reset per-game UI.
+    setShowGameOverModal(false);
     initializeMultiplayerGame(params.id, user.id).then((success) => {
       if (cancelled) return;
       setStatus(success ? 'ready' : 'error');
@@ -68,6 +80,13 @@ export default function MultiplayerGamePage() {
       unsubscribeFromGame();
     };
   }, [authLoading, isAuthenticated, user, params.id, initializeMultiplayerGame, unsubscribeFromGame]);
+
+  // Both players land here when either side's accept creates the rematch.
+  useEffect(() => {
+    if (rematchGameId && rematchGameId !== params.id) {
+      router.push(`/game/${rematchGameId}`);
+    }
+  }, [rematchGameId, params.id, router]);
 
   const handleMove = async (move: ChessMove) => {
     try {
@@ -120,6 +139,13 @@ export default function MultiplayerGamePage() {
   }
 
   const opponentOffered = drawOfferedBy !== null && drawOfferedBy !== myColor;
+  const isFinished = currentGame.status === 'finished';
+  const rematch = {
+    status: rematchStatus({ drawOfferedBy, rematchOfferedBy, rematchGameId }, myColor, rematchDeclined),
+    onOffer: () => offerRematch(),
+    onAccept: () => acceptRematch(),
+    onDecline: () => declineRematch(),
+  };
 
   return (
     <div className="min-h-screen bg-surface-base">
@@ -149,11 +175,28 @@ export default function MultiplayerGamePage() {
         </div>
       </div>
 
-      {opponentOffered && currentGame.status !== 'finished' && (
+      {opponentOffered && !isFinished && (
         <div className="bg-accent-primary/10 border-b border-accent-primary/20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-center gap-4">
             <span className="text-sm text-fg">Your opponent offered a draw.</span>
             <Button size="sm" onClick={() => acceptDraw()}>Accept</Button>
+            <Button size="sm" variant="outline" onClick={() => declineDraw()}>Decline</Button>
+          </div>
+        </div>
+      )}
+
+      {drawDeclined && !isFinished && (
+        <div className="bg-surface-raised border-b border-border-subtle" role="status">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 text-center text-sm text-fg-secondary">
+            Your opponent declined the draw.
+          </div>
+        </div>
+      )}
+
+      {isFinished && !showGameOverModal && (
+        <div className="bg-surface-raised border-b border-border-subtle">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex justify-center">
+            <RematchControls {...rematch} />
           </div>
         </div>
       )}
@@ -195,6 +238,7 @@ export default function MultiplayerGamePage() {
         endReason={currentGame.endReason}
         perspective={myColor}
         ratingResult={myRatingResult}
+        rematch={rematch}
         onNewGame={() => router.push('/dashboard')}
       />
     </div>

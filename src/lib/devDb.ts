@@ -5,7 +5,7 @@ import { puzzlesSeed } from '@/data/puzzles.seed';
 // and src/app/api/puzzles/* routes when NEXT_PUBLIC_DEV_MODE=true. Implements
 // only the chain shapes those routes actually call: from(table).insert().select().single(),
 // .select().or().single(), .select().eq().single(), .update().eq(), and
-// .upsert(rows, { onConflict }). Data lives for the life of the dev server
+// .upsert(rows, { onConflict }), .delete().eq(). Data lives for the life of the dev server
 // process and reseeds the fixed dev user and curated puzzle set on every restart.
 
 type Row = Record<string, any>;
@@ -88,7 +88,7 @@ function matchesOr(row: Row, expr: string): boolean {
 
 class QueryBuilder {
   private table: string;
-  private op: 'select' | 'insert' | 'update' | 'upsert' | null = null;
+  private op: 'select' | 'insert' | 'update' | 'upsert' | 'delete' | null = null;
   private payload: Row | Row[] | null = null;
   private onConflictCol = 'id';
   private filters: Array<(row: Row) => boolean> = [];
@@ -117,6 +117,11 @@ class QueryBuilder {
     return this;
   }
 
+  delete() {
+    this.op = 'delete';
+    return this;
+  }
+
   upsert(rows: Row | Row[], opts?: { onConflict?: string }) {
     this.op = 'upsert';
     this.payload = rows;
@@ -131,6 +136,12 @@ class QueryBuilder {
 
   neq(col: string, value: any) {
     this.filters.push((row) => row[col] !== value);
+    return this;
+  }
+
+  // Mirrors Supabase's .is(col, null): unset columns count as null.
+  is(col: string, value: null) {
+    this.filters.push((row) => (row[col] ?? null) === value);
     return this;
   }
 
@@ -202,6 +213,12 @@ class QueryBuilder {
       const matched = tables[this.table].filter((row) => this.filters.every((f) => f(row)));
       matched.forEach((row) => Object.assign(row, this.payload));
       return { data: matched, error: null };
+    }
+
+    if (this.op === 'delete') {
+      const removed = store.filter((row) => this.filters.every((f) => f(row)));
+      tables[this.table] = store.filter((row) => !removed.includes(row));
+      return { data: removed, error: null };
     }
 
     if (this.op === 'upsert' && this.payload) {
