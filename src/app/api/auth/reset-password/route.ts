@@ -5,12 +5,13 @@ import { z } from 'zod';
 import crypto from 'crypto';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import { createLogger } from '@/lib/logger';
+import { passwordSchema, PASSWORD_HASH_ROUNDS } from '@/lib/passwordPolicy';
 
 const log = createLogger('api/auth/reset-password');
 
 const resetPasswordSchema = z.object({
   token: z.string().min(1, 'Token is required'),
-  newPassword: z.string().min(6, 'Password must be at least 6 characters'),
+  newPassword: passwordSchema,
 });
 
 const INVALID_TOKEN_RESPONSE = { success: false, error: 'Invalid or expired reset link.' };
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(INVALID_TOKEN_RESPONSE, { status: 400 });
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const passwordHash = await bcrypt.hash(newPassword, PASSWORD_HASH_ROUNDS);
 
     await supabaseAdmin
       .from('users')

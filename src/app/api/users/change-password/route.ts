@@ -1,73 +1,72 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
-import jwt from 'jsonwebtoken';
-import bcrypt from 'bcrypt';
+import { supabaseAdmin } from '@/lib/supabase';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import { getAuthUserId } from '@/lib/server/authUser';
+import { rateLimit } from '@/lib/rateLimit';
+import { passwordSchema, PASSWORD_HASH_ROUNDS } from '@/lib/passwordPolicy';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('api/users/change-password');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: passwordSchema,
+  })
+  .refine((data) => data.currentPassword !== data.newPassword, {
+    message: 'New password must be different from your current password',
+    path: ['newPassword'],
+  });
 
-// Helper function to verify JWT token
-async function verifyToken(request: NextRequest) {
-  try {
-    const token = request.cookies.get('auth-token')?.value;
-    
-    if (!token) {
-      throw new Error('No token provided');
-    }
-
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    return decoded.userId;
-  } catch {
-    throw new Error('Invalid token');
-  }
-}
+// Keyed per user, not per IP: the caller is authenticated, and this is what
+// stops a stolen cookie being used to brute-force the current password.
+const RATE_LIMIT_ATTEMPTS = 5;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 
 /**
  * POST /api/users/change-password
- * Change user password
+ * Change the signed-in user's password after re-checking the current one.
  */
 export async function POST(request: NextRequest) {
+  const userId = getAuthUserId(request);
+  if (!userId) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+
   try {
-    const userId = await verifyToken(request);
-    const body = await request.json();
-    
-    const { currentPassword, newPassword } = body;
-
-    // Validate input
-    if (!currentPassword || !newPassword) {
+    const { allowed, retryAfterSeconds } = rateLimit(
+      `change-password:${userId}`,
+      RATE_LIMIT_ATTEMPTS,
+      RATE_LIMIT_WINDOW_MS
+    );
+    if (!allowed) {
       return NextResponse.json(
-        { success: false, error: 'Current password and new password are required' },
-        { status: 400 }
+        { success: false, error: 'Too many attempts. Please try again later.' },
+        { status: 429, headers: retryAfterSeconds ? { 'Retry-After': String(retryAfterSeconds) } : undefined }
       );
     }
 
-    if (newPassword.length < 8) {
-      return NextResponse.json(
-        { success: false, error: 'New password must be at least 8 characters long' },
-        { status: 400 }
-      );
-    }
+    const { currentPassword, newPassword } = changePasswordSchema.parse(await request.json());
 
-    // Get current user data
-    const { data: user, error: fetchError } = await supabase
+    const { data: user, error: fetchError } = await supabaseAdmin
       .from('users')
-      .select('password_hash')
+      .select('id, password_hash, is_active, is_guest')
       .eq('id', userId)
       .single();
 
-    if (fetchError || !user) {
-      log.error('Database error', { err: fetchError });
+    if (fetchError || !user || !user.is_active) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (user.is_guest || !user.password_hash) {
       return NextResponse.json(
-        { success: false, error: 'User not found' },
-        { status: 404 }
+        { success: false, error: 'Guest accounts do not have a password' },
+        { status: 400 }
       );
     }
 
-    // Verify current password
     const isCurrentPasswordValid = await bcrypt.compare(currentPassword, user.password_hash);
-    
     if (!isCurrentPasswordValid) {
       return NextResponse.json(
         { success: false, error: 'Current password is incorrect' },
@@ -75,21 +74,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Hash new password
-    const saltRounds = 12;
-    const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
+    const newPasswordHash = await bcrypt.hash(newPassword, PASSWORD_HASH_ROUNDS);
 
-    // Update password in database
-    const { error: updateError } = await supabase
+    const { error: updateError } = await supabaseAdmin
       .from('users')
-      .update({ 
-        password_hash: newPasswordHash,
-        updated_at: new Date().toISOString()
-      })
+      .update({ password_hash: newPasswordHash, updated_at: new Date().toISOString() })
       .eq('id', userId);
 
     if (updateError) {
-      log.error('Database error', { err: updateError });
+      log.error('Failed to update password', { err: updateError, userId });
       return NextResponse.json(
         { success: false, error: 'Failed to update password' },
         { status: 500 }
@@ -101,20 +94,15 @@ export async function POST(request: NextRequest) {
       message: 'Password updated successfully',
       timestamp: Date.now(),
     });
-
   } catch (error) {
-    log.error('Password change error', { err: error });
-    
-    if (error instanceof Error && error.message === 'Invalid token') {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized' },
-        { status: 401 }
-      );
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ success: false, error: error.errors[0].message }, { status: 400 });
     }
-    
-    return NextResponse.json(
-      { success: false, error: 'Internal server error' },
-      { status: 500 }
-    );
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ success: false, error: 'Invalid request body' }, { status: 400 });
+    }
+
+    log.error('Password change error', { err: error, userId });
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }

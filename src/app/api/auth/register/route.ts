@@ -4,13 +4,14 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import { createLogger } from '@/lib/logger';
+import { passwordSchema, PASSWORD_HASH_ROUNDS } from '@/lib/passwordPolicy';
 
 const log = createLogger('api/auth/register');
 
 const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
   username: z.string().min(3, 'Username must be at least 3 characters').max(20, 'Username must be at most 20 characters'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: passwordSchema,
   displayName: z.string().optional(),
 });
 
@@ -45,8 +46,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Hash password
-    const saltRounds = 12;
-    const passwordHash = await bcrypt.hash(password, saltRounds);
+    const passwordHash = await bcrypt.hash(password, PASSWORD_HASH_ROUNDS);
 
     // Create user
     const { data: user, error } = await supabaseAdmin
