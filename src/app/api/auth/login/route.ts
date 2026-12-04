@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { signAuthToken } from '@/lib/jwt';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import { createLogger } from '@/lib/logger';
+import { findUserByLoginIdentifier } from '@/lib/server/userLookup';
 
 const log = createLogger('api/auth/login');
 
@@ -30,13 +31,9 @@ export async function POST(request: NextRequest) {
     const { identifier, password } = validatedData;
 
     // Find user by email or username
-    const { data: user, error } = await supabaseAdmin
-      .from('users')
-      .select('*')
-      .or(`email.eq.${identifier},username.eq.${identifier}`)
-      .single();
+    const user = await findUserByLoginIdentifier(identifier);
 
-    if (error || !user) {
+    if (!user) {
       return NextResponse.json(
         { success: false, error: 'Invalid credentials' },
         { status: 401 }

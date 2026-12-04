@@ -47,7 +47,7 @@ describe('POST /api/auth/register', () => {
   });
 
   it('rejects a duplicate email/username', async () => {
-    supabaseAdminMock.queueResult(ok({ id: 'existing-user' }));
+    supabaseAdminMock.queueResult(ok([{ id: 'existing-user' }])); // email taken
     const res = await POST(registerRequest(validPayload));
     expect(res.status).toBe(400);
     const body = await res.json();
@@ -56,7 +56,8 @@ describe('POST /api/auth/register', () => {
 
   it('creates a new user and never returns the password hash', async () => {
     supabaseAdminMock.queueResults([
-      { data: null, error: null }, // no existing user
+      ok([]), // email free
+      ok([]), // username free
       ok({
         id: 'new-user',
         email: validPayload.email,
@@ -76,11 +77,30 @@ describe('POST /api/auth/register', () => {
 
   it('returns 500 when user creation fails', async () => {
     supabaseAdminMock.queueResults([
-      { data: null, error: null },
+      ok([]),
+      ok([]),
       { data: null, error: { message: 'insert failed' } },
     ]);
 
     const res = await POST(registerRequest(validPayload));
     expect(res.status).toBe(500);
+  });
+
+  it('rejects a username that is already taken', async () => {
+    supabaseAdminMock.queueResults([ok([]), ok([{ id: 'existing-user' }])]);
+    const res = await POST(registerRequest(validPayload));
+    expect(res.status).toBe(400);
+  });
+
+  it('never interpolates the username into a PostgREST filter string', async () => {
+    const injection = 'abc,id.neq.0)'; // fits the 20-char username limit
+    supabaseAdminMock.queueResults([ok([]), ok([]), ok({ id: 'new-user', username: injection, password_hash: 'h' })]);
+    await POST(registerRequest({ ...validPayload, username: injection }));
+
+    const builders = supabaseAdminMock.from.mock.results.map((r) => r.value);
+    for (const builder of builders) {
+      expect(builder.or).not.toHaveBeenCalled();
+    }
+    expect(builders[1].eq).toHaveBeenCalledWith('username', injection);
   });
 });
