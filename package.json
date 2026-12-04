@@ -22,7 +22,7 @@
     "db:seed-staging": "tsx --env-file=.env.staging.local scripts/seedStaging.ts"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.39.0",
+    "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/postcss": "^4.1.11",
     "@tanstack/react-query": "^5.17.0",
     "@types/bcrypt": "^6.0.0",
