@@ -78,4 +78,44 @@ describe('GameOverModal', () => {
     expect(screen.queryByText('You won!')).not.toBeInTheDocument();
     expect(confetti).not.toHaveBeenCalled();
   });
+
+  it('shows the rating change for a rated game, labelled with its time control', () => {
+    render(
+      <GameOverModal
+        isOpen
+        onClose={vi.fn()}
+        result="white-wins"
+        perspective="white"
+        ratingResult={{ delta: 12, timeControl: 'blitz' }}
+      />
+    );
+
+    expect(screen.getByTestId('rating-result')).toHaveTextContent('blitz rating');
+    expect(screen.getByText('+12')).toBeInTheDocument();
+  });
+
+  it('shows a loss and a ±0 draw', () => {
+    const { rerender } = render(
+      <GameOverModal isOpen onClose={vi.fn()} result="black-wins" perspective="white" ratingResult={{ delta: -8, timeControl: null }} />
+    );
+    expect(screen.getByTestId('rating-result')).toHaveTextContent('Rating');
+    expect(screen.getByText('-8')).toBeInTheDocument();
+
+    rerender(
+      <GameOverModal isOpen onClose={vi.fn()} result="draw" perspective="white" ratingResult={{ delta: 0, timeControl: 'rapid' }} />
+    );
+    expect(screen.getByText('±0')).toBeInTheDocument();
+  });
+
+  it('shows no rating line for unrated games or before the change arrives, then fills it in', () => {
+    const { rerender } = render(
+      <GameOverModal isOpen onClose={vi.fn()} result="white-wins" perspective="white" ratingResult={null} />
+    );
+    expect(screen.queryByTestId('rating-result')).not.toBeInTheDocument();
+
+    rerender(
+      <GameOverModal isOpen onClose={vi.fn()} result="white-wins" perspective="white" ratingResult={{ delta: 7, timeControl: 'blitz' }} />
+    );
+    expect(screen.getByText('+7')).toBeInTheDocument();
+  });
 });

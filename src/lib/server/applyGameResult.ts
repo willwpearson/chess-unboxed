@@ -65,11 +65,13 @@ async function getOrCreateRating(userId: string, timeControl: string) {
   return created;
 }
 
+// Returns the change actually applied, which differs from `delta` when the
+// rating floor clamps it; that's the number players are shown.
 async function applyDelta(
   row: any,
   delta: number,
   outcome: 'win' | 'loss' | 'draw'
-) {
+): Promise<number> {
   const newRating = Math.max(RATING_FLOOR, row.rating + delta);
   await supabaseAdmin
     .from('user_ratings')
@@ -83,6 +85,7 @@ async function applyDelta(
       updated_at: new Date().toISOString(),
     })
     .eq('id', row.id);
+  return newRating - row.rating;
 }
 
 export async function applyRankedResult(game: CompletedGameRow, winnerId: string | null): Promise<void> {
@@ -108,14 +111,14 @@ export async function applyRankedResult(game: CompletedGameRow, winnerId: string
     const whiteOutcome = whiteScore === 1 ? 'win' : whiteScore === 0 ? 'loss' : 'draw';
     const blackOutcome = blackScore === 1 ? 'win' : blackScore === 0 ? 'loss' : 'draw';
 
-    await Promise.all([
+    const [whiteApplied, blackApplied] = await Promise.all([
       applyDelta(whiteRating, whiteDelta, whiteOutcome),
       applyDelta(blackRating, blackDelta, blackOutcome),
     ]);
 
     await supabaseAdmin
       .from('games')
-      .update({ rating_change_white: whiteDelta, rating_change_black: blackDelta })
+      .update({ rating_change_white: whiteApplied, rating_change_black: blackApplied })
       .eq('id', game.id);
   } catch (err) {
     log.error('applyRankedResult failed', { err, ...gameLogContext(game) });

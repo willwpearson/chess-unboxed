@@ -7,6 +7,7 @@ import { loadGameManager, type GameRow } from '@/lib/server/gameSession';
 import { supabase } from '@/lib/supabase';
 import { HEARTBEAT_INTERVAL_MS } from '@/lib/abandonmentConfig';
 import { createLogger } from '@/lib/logger';
+import { ratingResultFromRow, type RatingResult } from '@/lib/ratingResult';
 
 const log = createLogger('store/gameStore');
 
@@ -22,6 +23,8 @@ interface GameStore {
   myColor: PieceColor | null;
   realtimeChannel: RealtimeChannel | null;
   drawOfferedBy: PieceColor | null;
+  /** This player's rating change once the server has applied it (rated games only). */
+  myRatingResult: RatingResult | null;
   heartbeatIntervalId: ReturnType<typeof setInterval> | null;
 
   // UI state
@@ -120,6 +123,7 @@ export const useGameStore = create<GameStore>()(
           drawOfferedBy: row.draw_offered_by
             ? (row.draw_offered_by === row.white_player_id ? 'white' : 'black')
             : null,
+          myRatingResult: ratingResultFromRow(row, get().myColor),
         });
         get().addToHistory(updatedGameState);
       };
@@ -133,6 +137,7 @@ export const useGameStore = create<GameStore>()(
       myColor: null,
       realtimeChannel: null,
       drawOfferedBy: null,
+      myRatingResult: null,
       heartbeatIntervalId: null,
       ui: initialUIState,
 
@@ -208,6 +213,7 @@ export const useGameStore = create<GameStore>()(
             drawOfferedBy: row.draw_offered_by
               ? (row.draw_offered_by === row.white_player_id ? 'white' : 'black')
               : null,
+            myRatingResult: ratingResultFromRow(row, myColor),
           });
 
           get().addToHistory(gameManager.getGameState());
@@ -251,6 +257,7 @@ export const useGameStore = create<GameStore>()(
           realtimeChannel: null,
           heartbeatIntervalId: null,
           drawOfferedBy: null,
+          myRatingResult: null,
         });
         get().clearUI();
       },
@@ -305,7 +312,7 @@ export const useGameStore = create<GameStore>()(
         if (heartbeatIntervalId) {
           clearInterval(heartbeatIntervalId);
         }
-        set({ realtimeChannel: null, activeGameId: null, myColor: null, drawOfferedBy: null, heartbeatIntervalId: null });
+        set({ realtimeChannel: null, activeGameId: null, myColor: null, drawOfferedBy: null, myRatingResult: null, heartbeatIntervalId: null });
       },
 
       makeMove: async (from: Square, to: Square, promotion?: string): Promise<boolean> => {

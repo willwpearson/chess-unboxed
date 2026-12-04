@@ -103,6 +103,30 @@ describe('applyRankedResult', () => {
     expect(updatePayload.rating).toBeGreaterThanOrEqual(100);
   });
 
+  it('records the clamped change on the game row, not the raw delta', async () => {
+    // Evenly matched at 105, so the loser's raw delta (about -16) would cross the floor.
+    const lowWhite = ratingRow(WHITE_ID, { rating: 105, games_played: 30 });
+    const black = ratingRow(BLACK_ID, { rating: 105, games_played: 30 });
+
+    supabaseAdminMock.queueResults([ok(lowWhite), ok(black), ok(null), ok(null), ok(null)]);
+
+    await applyRankedResult(baseGame() as any, BLACK_ID);
+
+    const gamesUpdate = supabaseAdminMock.from.mock.results[4].value.update.mock.calls[0][0];
+    expect(gamesUpdate.rating_change_white).toBe(-5); // 105 -> floor of 100
+    expect(gamesUpdate.rating_change_black).toBeGreaterThan(5);
+  });
+
+  it('records each side\'s applied change on the game row', async () => {
+    supabaseAdminMock.queueResults([ok(ratingRow(WHITE_ID)), ok(ratingRow(BLACK_ID)), ok(null), ok(null), ok(null)]);
+
+    await applyRankedResult(baseGame() as any, WHITE_ID);
+
+    const gamesUpdate = supabaseAdminMock.from.mock.results[4].value.update.mock.calls[0][0];
+    expect(gamesUpdate.rating_change_white).toBeGreaterThan(0);
+    expect(gamesUpdate.rating_change_black).toBeLessThan(0);
+  });
+
   it('swallows errors and does not throw, since the game result was already persisted', async () => {
     supabaseAdminMock.queueResults([
       { data: null, error: { message: 'db down' } },

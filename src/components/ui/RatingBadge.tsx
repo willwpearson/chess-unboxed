@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Badge } from './Badge';
+import { RatingDelta } from './RatingDelta';
 
 interface RatingBadgeProps {
   rating: number;
@@ -21,12 +22,7 @@ export function RatingBadge({ rating, peakRating, delta, size = 'sm', className 
       <Badge variant="default" size={size}>
         {rating}
       </Badge>
-      {typeof delta === 'number' && delta !== 0 && (
-        <Badge variant={delta > 0 ? 'success' : 'danger'} size={size} className="ml-1">
-          {delta > 0 ? '+' : ''}
-          {delta}
-        </Badge>
-      )}
+      {typeof delta === 'number' && <RatingDelta delta={delta} size={size} className="ml-1" />}
       {typeof peakRating === 'number' && peakRating > rating && (
         <span className="ml-1 text-xs text-fg-muted">(peak {peakRating})</span>
       )}
