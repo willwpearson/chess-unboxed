@@ -12,7 +12,7 @@ import { loadGameManager } from './gameSession';
 const stagingEnv = {
   NEXT_PUBLIC_APP_ENV: 'staging',
   NEXT_PUBLIC_SUPABASE_URL: 'https://stagingref123.supabase.co',
-  SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+  SUPABASE_SECRET_KEY: 'service-key',
   DATABASE_URL: 'postgresql://postgres:pw@db.stagingref123.supabase.co:5432/postgres',
   STAGING_SEED_PASSWORD: 'a-long-staging-password',
 };
@@ -39,7 +39,7 @@ describe('assertSafeSeedTarget', () => {
     ['an overridden production ref', { PRODUCTION_SUPABASE_REF: 'stagingref123' }, /production project/],
     ['dev mode', { NEXT_PUBLIC_DEV_MODE: 'true' }, /in-memory/],
     ['a missing Supabase URL', { NEXT_PUBLIC_SUPABASE_URL: undefined }, /required/],
-    ['a missing service key', { SUPABASE_SERVICE_ROLE_KEY: undefined }, /required/],
+    ['a missing service key', { SUPABASE_SECRET_KEY: undefined }, /required/],
     ['a malformed URL', { NEXT_PUBLIC_SUPABASE_URL: 'not a url' }, /not a URL/],
     ['a short password', { STAGING_SEED_PASSWORD: 'short' }, /at least 12/],
     ['no password', { STAGING_SEED_PASSWORD: undefined }, /at least 12/],

@@ -48,8 +48,8 @@ Copy `.env.example` to `.env.local` and fill it in. The main values:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
+SUPABASE_SECRET_KEY=sb_secret_your_key
 JWT_SECRET=your_jwt_secret_key_here
 DATABASE_URL=postgresql://...          # for Drizzle migrations
 RESEND_API_KEY=your_resend_api_key     # password reset emails

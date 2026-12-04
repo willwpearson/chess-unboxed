@@ -26,7 +26,11 @@ top of every page, and every server log line carries `"env":"staging"` (or
 1. Create a new project (e.g. `chess-unboxed-staging`), ideally in the same
    region as production.
 2. Copy `.env.staging.example` to `.env.staging.local` (git-ignored) and fill
-   it in from the **staging** project (Settings → API, Settings → Database).
+   it in from the **staging** project (Settings → API Keys, Settings → Database).
+   Use the new API keys: the **publishable** key (`sb_publishable_…`) for
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and a **secret** key (`sb_secret_…`)
+   for `SUPABASE_SECRET_KEY`. Not the legacy JWT `anon` / `service_role`
+   keys, which Supabase retires in early 2027.
    Generate a new `JWT_SECRET` (`openssl rand -base64 48`). It must differ from
    production so a staging session can never be valid in production.
 3. Apply the schema:
@@ -45,7 +49,8 @@ top of every page, and every server log line carries `"env":"staging"` (or
      ```
 
      Then compare Database → Publications and Authentication → Policies (RLS)
-     with production, since Realtime delivery to the anon client depends on them.
+     with production, since Realtime delivery to the browser client
+     (publishable key, `anon` role) depends on them.
    - **Storage:** create a **public** bucket named `avatars` (avatar uploads).
 5. Seed test data (dry run first, then for real):
 
@@ -79,6 +84,13 @@ branch **unprotected**: it gets force-pushed (see below).
    `STAGING_SEED_PASSWORD`. Set the environment to **Preview** and choose
    **Select a custom Preview branch → `staging`**, so the staging values apply
    only to that branch and never to other previews.
+
+   Moving an existing project off the legacy keys: add
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` (in
+   Production too) **before** deploying code that reads them, since the app
+   fails at startup without the publishable key. Remove
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` afterwards,
+   then disable the legacy keys in Supabase (Settings → API Keys).
 2. **Settings → Environment Variables:** make sure **Automatically expose
    System Environment Variables** is on (needed for `VERCEL_ENV` /
    `VERCEL_GIT_COMMIT_REF` at build time).

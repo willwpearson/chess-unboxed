@@ -13,23 +13,26 @@ if (isDevMode) {
   supabaseAdmin = devDb;
 } else {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  // New-style API keys (sb_publishable_… / sb_secret_…), which replace the
+  // legacy JWT anon / service_role keys.
+  const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+  const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY!;
 
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!supabaseUrl || !supabasePublishableKey) {
     throw new Error('Missing Supabase environment variables');
   }
 
   // Client for public operations (client-side)
-  supabase = createClient(supabaseUrl, supabaseAnonKey);
+  supabase = createClient(supabaseUrl, supabasePublishableKey);
 
-  // Admin client for server-side operations (with service role key). The
-  // service role key is not NEXT_PUBLIC_, so it is undefined in the browser and
-  // createClient would throw "supabaseKey is required" when a client component
-  // imports this module for Realtime. Only build it on the server.
+  // Admin client for server-side operations (with the secret key, which
+  // bypasses RLS). The secret key is not NEXT_PUBLIC_, so it is undefined in
+  // the browser and createClient would throw "supabaseKey is required" when a
+  // client component imports this module for Realtime. Supabase also rejects
+  // secret keys sent from a browser. Only build it on the server.
   supabaseAdmin =
     typeof window === 'undefined'
-      ? createClient(supabaseUrl, supabaseServiceKey, {
+      ? createClient(supabaseUrl, supabaseSecretKey, {
           auth: {
             autoRefreshToken: false,
             persistSession: false

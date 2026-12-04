@@ -15,7 +15,7 @@ describe('supabase clients', () => {
     createClient.mockClear();
     process.env.NEXT_PUBLIC_DEV_MODE = 'false';
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
   });
 
   afterEach(() => {
@@ -23,19 +23,19 @@ describe('supabase clients', () => {
     vi.unstubAllGlobals();
   });
 
-  it('loads in the browser without the service role key', async () => {
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  it('loads in the browser without the secret key', async () => {
+    delete process.env.SUPABASE_SECRET_KEY;
     const mod = await import('./supabase');
-    expect(mod.supabase).toEqual({ key: 'anon-key' });
+    expect(mod.supabase).toEqual({ key: 'sb_publishable_test' });
     expect(mod.supabaseAdmin).toBeNull();
     expect(createClient).toHaveBeenCalledTimes(1);
   });
 
   it('builds the admin client on the server', async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-key';
+    process.env.SUPABASE_SECRET_KEY = 'sb_secret_test';
     vi.stubGlobal('window', undefined);
     const mod = await import('./supabase');
-    expect(mod.supabase).toEqual({ key: 'anon-key' });
-    expect(mod.supabaseAdmin).toEqual({ key: 'service-key' });
+    expect(mod.supabase).toEqual({ key: 'sb_publishable_test' });
+    expect(mod.supabaseAdmin).toEqual({ key: 'sb_secret_test' });
   });
 });

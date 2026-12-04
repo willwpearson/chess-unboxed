@@ -42,8 +42,8 @@ export function assertSafeSeedTarget(env: Record<string, string | undefined>): S
   }
 
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!url || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    throw new SeedTargetError('NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required');
+  if (!url || !env.SUPABASE_SECRET_KEY) {
+    throw new SeedTargetError('NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY are required');
   }
   let host: string;
   try {
