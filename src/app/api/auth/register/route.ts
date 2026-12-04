@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import { createLogger } from '@/lib/logger';
 import { passwordSchema, PASSWORD_HASH_ROUNDS } from '@/lib/passwordPolicy';
+import { isEmailOrUsernameTaken } from '@/lib/server/userLookup';
 
 const log = createLogger('api/auth/register');
 
@@ -32,13 +33,7 @@ export async function POST(request: NextRequest) {
     const { email, username, password, displayName } = validatedData;
 
     // Check if user already exists
-    const { data: existingUser } = await supabaseAdmin
-      .from('users')
-      .select('id')
-      .or(`email.eq.${email},username.eq.${username}`)
-      .single();
-
-    if (existingUser) {
+    if (await isEmailOrUsernameTaken(email, username)) {
       return NextResponse.json(
         { success: false, error: 'User with this email or username already exists' },
         { status: 400 }
