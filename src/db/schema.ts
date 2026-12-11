@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { pgTable, uuid, text, boolean, integer, timestamp, jsonb, uniqueIndex, index, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
 // Source of truth for the Supabase Postgres schema, replacing the
@@ -99,7 +100,7 @@ export const lobbies = pgTable('lobbies', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   hostId: uuid('host_id').notNull().references(() => users.id),
   inviteCode: text('invite_code').notNull().unique(),
-  status: text('status').notNull().default('waiting'), // 'waiting' | 'active' | 'cancelled' | 'expired'
+  status: text('status').notNull().default('waiting'), // 'waiting' | 'active' | 'cancelled' | 'declined' | 'expired'
   variant: text('variant').notNull().default('unboxed'),
   timeControl: text('time_control'), // 'bullet' | 'blitz' | 'rapid' | 'classical', null = untimed
   initialTimeSec: integer('initial_time_sec'),
@@ -109,7 +110,12 @@ export const lobbies = pgTable('lobbies', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   joinedAt: timestamp('joined_at', { withTimezone: true }),
   cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
-});
+  // A direct challenge from the friends list: only this user may join.
+  // Null for an open invite-code lobby anyone with the code can join.
+  invitedUserId: uuid('invited_user_id').references(() => users.id, { onDelete: 'cascade' }),
+}, (table) => ({
+  invitedIdx: index('lobbies_invited_user_status_idx').on(table.invitedUserId, table.status),
+}));
 
 // Phase 1: added server-authoritative move-persistence columns. `moves`
 // (the full ChessMove[] history) is the source of truth for reconstructing
@@ -288,3 +294,23 @@ export type UserPuzzleRating = typeof userPuzzleRatings.$inferSelect;
 export type NewUserPuzzleRating = typeof userPuzzleRatings.$inferInsert;
 export type PuzzleAttempt = typeof puzzleAttempts.$inferSelect;
 export type NewPuzzleAttempt = typeof puzzleAttempts.$inferInsert;
+
+// Friends. One row per pair of users, whoever asked first; `status` moves
+// from 'pending' to 'accepted' when the addressee accepts. Declining,
+// cancelling and unfriending all delete the row.
+export const friendships = pgTable('friendships', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  requesterId: uuid('requester_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  addresseeId: uuid('addressee_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('pending'), // 'pending' | 'accepted'
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+}, (table) => ({
+  // At most one row per pair, in either direction.
+  pairIdx: uniqueIndex('friendships_pair_idx').on(
+    sql`least(${table.requesterId}, ${table.addresseeId})`,
+    sql`greatest(${table.requesterId}, ${table.addresseeId})`
+  ),
+  requesterIdx: index('friendships_requester_idx').on(table.requesterId),
+  addresseeIdx: index('friendships_addressee_idx').on(table.addresseeId),
+}));

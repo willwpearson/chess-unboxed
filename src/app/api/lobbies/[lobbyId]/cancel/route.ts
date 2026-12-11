@@ -32,7 +32,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: false, error: 'Lobby not found' }, { status: 404 });
   }
 
-  if (lobby.host_id !== userId) {
+  // The host cancels; a challenged friend can decline.
+  const isHost = lobby.host_id === userId;
+  const isInvitee = !!lobby.invited_user_id && lobby.invited_user_id === userId;
+  if (!isHost && !isInvitee) {
     return NextResponse.json({ success: false, error: 'You are not the host of this lobby' }, { status: 403 });
   }
 
@@ -42,8 +45,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const { error: updateError } = await supabaseAdmin
     .from('lobbies')
-    .update({ status: 'cancelled', cancelled_at: new Date().toISOString() })
-    .eq('id', lobbyId);
+    .update({ status: isHost ? 'cancelled' : 'declined', cancelled_at: new Date().toISOString() })
+    .eq('id', lobbyId)
+    .eq('status', 'waiting');
 
   if (updateError) {
     log.error('Failed to cancel lobby', { err: updateError });

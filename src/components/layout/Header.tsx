@@ -8,7 +8,7 @@ import { AuthModal } from '@/components/auth/AuthModal';
 import { VerifyEmailBanner } from '@/components/auth/VerifyEmailBanner';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
-import { Settings, Crown, LogOut, User, LayoutDashboard, Sun, Moon, Puzzle } from 'lucide-react';
+import { Settings, Crown, LogOut, User, LayoutDashboard, Sun, Moon, Puzzle, Users } from 'lucide-react';
 
 export function Header() {
   const { user, isAuthenticated, isGuest, logout, resendVerification } = useAuth();
@@ -47,6 +47,13 @@ export function Header() {
                 >
                   <Puzzle size={18} />
                   <span className="font-medium text-sm lg:text-base">Puzzles</span>
+                </Link>
+                <Link
+                  href="/friends"
+                  className="flex items-center space-x-1 lg:space-x-2 text-fg-secondary hover:text-fg transition-colors duration-300"
+                >
+                  <Users size={18} />
+                  <span className="font-medium text-sm lg:text-base">Friends</span>
                 </Link>
                 <Link
                   href="/settings"

@@ -70,6 +70,9 @@ function PrivateLobbyHub() {
   const isCustomSelected = selectedTimeControl.key === 'custom';
   const isCustomInvalid = isCustomSelected && (!customInitialValid || !customIncrementValid);
 
+  // Set when arriving from "Challenge" on the friends list.
+  const friendUsername = searchParams.get('friend');
+
   const [code, setCode] = useState('');
   const [isJoining, setIsJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -99,6 +102,7 @@ function PrivateLobbyHub() {
         body: JSON.stringify({
           ...timeControl,
           colorPreference: 'random',
+          ...(friendUsername ? { friendUsername } : {}),
         }),
       });
       const body = await response.json();
@@ -180,8 +184,12 @@ function PrivateLobbyHub() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {/* Create a lobby */}
               <Card className="p-6">
-                <h3 className="text-xl font-bold text-fg mb-4">Create a Lobby</h3>
-                <p className="text-sm text-fg-secondary mb-6">Pick a time control, then share the invite code with a friend.</p>
+                <h3 className="text-xl font-bold text-fg mb-4">{friendUsername ? `Challenge ${friendUsername}` : 'Create a Lobby'}</h3>
+                <p className="text-sm text-fg-secondary mb-6">
+                  {friendUsername
+                    ? "Pick a time control. They'll see the challenge on their friends list."
+                    : 'Pick a time control, then share the invite code with a friend.'}
+                </p>
 
                 <div className="grid grid-cols-2 gap-3 mb-6">
                   {TIME_CONTROLS.map((tc) => {
@@ -230,7 +238,7 @@ function PrivateLobbyHub() {
                 {createError && <p className="text-sm text-status-danger mb-4">{createError}</p>}
 
                 <Button onClick={handleCreateLobby} disabled={isCreating || isCustomInvalid} className="w-full" size="lg">
-                  {isCreating ? 'Creating…' : 'Create Lobby'}
+                  {isCreating ? 'Creating…' : friendUsername ? 'Send Challenge' : 'Create Lobby'}
                 </Button>
               </Card>
 

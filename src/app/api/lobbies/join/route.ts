@@ -60,6 +60,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'You cannot join your own lobby' }, { status: 400 });
   }
 
+  if (lobby.invited_user_id && lobby.invited_user_id !== userId) {
+    return NextResponse.json({ success: false, error: 'This challenge is for another player' }, { status: 403 });
+  }
+
   if (lobby.status !== 'waiting') {
     return NextResponse.json({ success: false, error: 'This lobby is no longer available' }, { status: 409 });
   }
