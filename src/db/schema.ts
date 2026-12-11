@@ -71,10 +71,16 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
 // Email verification: same shape and reasoning as passwordResetTokens (only
 // the SHA-256 of the emailed token is stored, single use via usedAt). Kept as
 // its own table so a verification link can never be replayed as a reset link.
+// `purpose` 'verify' confirms the account's current email; 'change_email'
+// confirms a new one and swaps it in. `email` is the address the link was
+// sent to, so a link only ever vouches for that address (null on rows issued
+// before the column existed, which are treated as invalid).
 export const emailVerificationTokens = pgTable('email_verification_tokens', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   tokenHash: text('token_hash').notNull().unique(),
+  purpose: text('purpose').notNull().default('verify'),
+  email: text('email'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   usedAt: timestamp('used_at', { withTimezone: true }),

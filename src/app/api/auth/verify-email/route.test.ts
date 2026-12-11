@@ -26,10 +26,22 @@ describe('POST /api/auth/verify-email', () => {
   });
 
   it('verifies with a valid token', async () => {
-    vi.mocked(redeemVerificationToken).mockResolvedValue({ ok: true, userId: 'user-1' });
+    vi.mocked(redeemVerificationToken).mockResolvedValue({ ok: true, userId: 'user-1', purpose: 'verify' });
     const res = await POST(request({ token: TOKEN }));
     expect(res.status).toBe(200);
+    expect((await res.json()).data.purpose).toBe('verify');
     expect(redeemVerificationToken).toHaveBeenCalledWith(TOKEN);
+  });
+
+  it('reports a completed email change', async () => {
+    vi.mocked(redeemVerificationToken).mockResolvedValue({ ok: true, userId: 'user-1', purpose: 'change_email' });
+    const body = await (await POST(request({ token: TOKEN }))).json();
+    expect(body.data).toEqual({ purpose: 'change_email', message: 'Your email address has been changed.' });
+  });
+
+  it('returns 409 when the new address was claimed by another account meanwhile', async () => {
+    vi.mocked(redeemVerificationToken).mockResolvedValue({ ok: false, reason: 'email-taken' });
+    expect((await POST(request({ token: TOKEN }))).status).toBe(409);
   });
 
   it('rejects malformed tokens before any lookup', async () => {

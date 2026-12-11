@@ -55,7 +55,7 @@ interface AuthActions {
   createGuestUser: () => Promise<{ success: boolean; error?: string }>;
   forgotPassword: (email: string) => Promise<{ success: boolean; error?: string; message?: string }>;
   resetPassword: (token: string, newPassword: string) => Promise<{ success: boolean; error?: string; message?: string }>;
-  verifyEmail: (token: string) => Promise<{ success: boolean; error?: string }>;
+  verifyEmail: (token: string) => Promise<{ success: boolean; error?: string; purpose?: 'verify' | 'change_email' }>;
   resendVerification: () => Promise<{ success: boolean; error?: string }>;
 }
 
@@ -311,9 +311,9 @@ export function useAuth(): UseAuthReturn {
 
   const verifyEmail = async (token: string) => {
     try {
-      await authService.verifyEmail(token);
+      const response = await authService.verifyEmail(token);
       notifyAuthChanged();
-      return { success: true };
+      return { success: true, purpose: response.data?.purpose };
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : 'Failed to verify email' };
     }

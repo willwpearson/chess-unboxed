@@ -138,7 +138,7 @@ describe('useAuth', () => {
 
     const verifiedUser = { ...mockUser, is_verified: true };
     vi.mocked(fetch)
-      .mockResolvedValueOnce(jsonResponse({ success: true })) // verify
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: { purpose: 'verify' } })) // verify
       .mockResolvedValue(jsonResponse({ success: true, data: { user: verifiedUser } })); // refetches
 
     let verifyResult: { success: boolean } | undefined;
@@ -146,7 +146,7 @@ describe('useAuth', () => {
       verifyResult = await a.result.current.verifyEmail('tok');
     });
 
-    expect(verifyResult).toEqual({ success: true });
+    expect(verifyResult).toEqual({ success: true, purpose: 'verify' });
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/auth/verify-email'),
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ token: 'tok' }) })

@@ -27,6 +27,15 @@ export async function findUserByLoginIdentifier(identifier: string, columns = '*
   return (await findOneBy('email', identifier, columns)) ?? (await findOneBy('username', identifier, columns));
 }
 
+/** True if an account other than `exceptUserId` already uses this email. */
+export async function isEmailTaken(email: string, exceptUserId?: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from('users').select('id').eq('email', email).limit(2);
+  if (error) {
+    throw new UserLookupError(`users lookup by email failed: ${error.message}`);
+  }
+  return (data ?? []).some((row: { id: string }) => row.id !== exceptUserId);
+}
+
 /** True if any user already has this email or this username. */
 export async function isEmailOrUsernameTaken(email: string, username: string): Promise<boolean> {
   if (await findOneBy('email', email, 'id')) return true;

@@ -44,6 +44,20 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-11 — Change email (M2)
+
+- `POST /api/users/change-email` takes `{ newEmail, currentPassword }`. It re-checks the password, is rate-limited to 5 per 15 minutes per account, and refuses the current address or one already in use. It then emails a confirmation link to the **new** address. The account email doesn't change until that link is opened.
+- The link reuses `email_verification_tokens` and `/verify-email`. Migration `0012` adds two columns:
+  - `purpose`: `verify` or `change_email`.
+  - `email`: the address the link was sent to.
+- Opening a change link:
+  - Re-checks that no other account has taken the address. If one has, the link is refused without being used up.
+  - Swaps the new address in as verified, since the link proves the inbox.
+  - Cancels every other outstanding link for the user.
+  - Emails the old address a notice with a password-reset link, so a hijack is visible.
+- A plain `verify` link now only verifies while `users.email` still equals the address it was sent to. Without this, a stale verify link for an old address could vouch for a newer one. Rows issued before `0012` have a null `email` and are treated as invalid; the user can resend.
+- `users.email` has no unique constraint. Uniqueness is checked by the app at request time and again at confirmation. Two accounts confirming the same address at the same instant could both succeed; that's acceptable at current scale, and a unique index is the fix if it ever matters.
+
 ### Session: 2026-12-04 — Email verification (M2)
 
 - Registration emails a verification link, `/verify-email?token=…`. The `users.is_verified` column already existed. The tokens live in their own `email_verification_tokens` table (migration `0011`), which has the same shape as `password_reset_tokens`: only the SHA-256 is stored, the token is single use and it expires after 24 hours. A separate table means a verification token can never be replayed as a reset token. Token creation and hashing are shared in `src/lib/server/authTokens.ts`.

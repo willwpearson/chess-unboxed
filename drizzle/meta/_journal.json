@@ -85,6 +85,13 @@
       "when": 1796423421899,
       "tag": "0011_small_makkari",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797008261389,
+      "tag": "0012_legal_master_mold",
+      "breakpoints": true
     }
   ]
 }
