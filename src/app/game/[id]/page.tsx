@@ -22,6 +22,7 @@ import { RematchControls } from '@/components/game/RematchControls';
 import { rematchStatus } from '@/lib/gameOffers';
 import { GameChat } from '@/components/game/GameChat';
 import { useGameChat } from '@/hooks/useGameChat';
+import { useGameClock } from '@/hooks/useGameClock';
 
 const log = createLogger('game/[id]');
 
@@ -49,10 +50,14 @@ export default function MultiplayerGamePage() {
     acceptRematch,
     declineRematch,
     getCurrentFEN,
+    clock,
+    serverOffsetMs,
+    claimTimeout,
   } = useGameStore();
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const chat = useGameChat(params.id);
+  const clockTimes = useGameClock(clock, { serverOffsetMs, onFlag: claimTimeout });
   const [showGameOverModal, setShowGameOverModal] = useState(false);
   const prevStatusRef = useRef(currentGame?.status);
 
@@ -224,7 +229,16 @@ export default function MultiplayerGamePage() {
           </div>
 
           <div className="w-full lg:w-80 space-y-4">
-            <GameInfo game={currentGame} />
+            <GameInfo
+              game={currentGame}
+              timeControl={
+                clock?.initial_time_sec != null && clock.increment_sec != null
+                  ? { initialTime: clock.initial_time_sec, increment: clock.increment_sec }
+                  : undefined
+              }
+              whiteTimeRemaining={clockTimes ? Math.ceil(clockTimes.white / 1000) : undefined}
+              blackTimeRemaining={clockTimes ? Math.ceil(clockTimes.black / 1000) : undefined}
+            />
             <MoveHistory
               moves={currentGame.moves}
               isWraparoundMode={true}

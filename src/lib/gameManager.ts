@@ -457,6 +457,15 @@ export class GameManager {
   }
 
   /**
+   * End the game because `player` ran out of time (the server decided the
+   * flag; this only mirrors it locally)
+   */
+  public loseOnTime(player: PieceColor): void {
+    const result: GameResult = player === 'white' ? 'black-wins' : 'white-wins';
+    this.endGame(result, 'timeout');
+  }
+
+  /**
    * Forfeit the game on behalf of a player who has gone unresponsive
    * (heartbeat-based abandonment detection, see src/lib/server/abandonment.ts)
    */

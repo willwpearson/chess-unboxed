@@ -10,11 +10,18 @@ import { createLogger } from '@/lib/logger';
 import { ratingResultFromRow, type RatingResult } from '@/lib/ratingResult';
 import { declinedOffers, offerStateFromRow, type OfferState } from '@/lib/gameOffers';
 import { RttEstimator } from '@/lib/lagCompensation';
+import { clockStateFromRow, endedOnTime, ServerClockOffset, type GameClockState } from '@/lib/gameClock';
 
 const log = createLogger('store/gameStore');
 
 /** Round-trip samples for the active game, reported with each move. */
 const moveRtt = new RttEstimator();
+
+/** This client's offset from server time, sampled from heartbeat responses. */
+const serverClock = new ServerClockOffset();
+
+/** A timeout claim is on its way; don't send another until it answers. */
+let claimInFlight = false;
 
 const NO_OFFERS: OfferState & { drawDeclined: boolean; rematchDeclined: boolean } = {
   drawOfferedBy: null,
@@ -64,6 +71,10 @@ interface GameStore {
   drawDeclined: boolean;
   rematchDeclined: boolean;
   heartbeatIntervalId: ReturnType<typeof setInterval> | null;
+  /** The server's clock fields for the active game (null when untimed or offline). */
+  clock: GameClockState | null;
+  /** Add to Date.now() to estimate the server's time (see ServerClockOffset). */
+  serverOffsetMs: number;
 
   // UI state
   ui: UIState;
@@ -82,6 +93,8 @@ interface GameStore {
   offerRematch: () => Promise<void>;
   acceptRematch: () => Promise<void>;
   declineRematch: () => Promise<void>;
+  /** Asks the server to end the game because the side to move ran out of time. */
+  claimTimeout: () => Promise<void>;
   getLegalMoves: (square: Square) => Square[];
   getCurrentFEN: () => string | null;
   
@@ -147,7 +160,11 @@ export const useGameStore = create<GameStore>()(
         } else if (row.status === 'completed' && !gameManager.isGameOver()) {
           if (row.winner_id) {
             const loserColor: PieceColor = row.winner_id === row.white_player_id ? 'black' : 'white';
-            gameManager.resign(loserColor);
+            if (endedOnTime(clockStateFromRow(row), loserColor)) {
+              gameManager.loseOnTime(loserColor);
+            } else {
+              gameManager.resign(loserColor);
+            }
           } else {
             gameManager.offerDraw();
           }
@@ -165,6 +182,7 @@ export const useGameStore = create<GameStore>()(
               black: { ...updatedGameState.players.black, timeRemaining: row.black_time_ms ?? updatedGameState.players.black.timeRemaining },
             },
           },
+          clock: clockStateFromRow(row),
           ...offers,
           // Sticky until I offer again, so the notice survives later updates.
           drawDeclined: (declined.drawDeclined || previous.drawDeclined) && row.status === 'in_progress',
@@ -172,6 +190,19 @@ export const useGameStore = create<GameStore>()(
           myRatingResult: ratingResultFromRow(row, previous.myColor),
         });
         get().addToHistory(updatedGameState);
+      };
+
+      // Re-reads the game row and applies it: used when the server may have
+      // ended the game (a heartbeat, a timeout claim, a refused move) and
+      // Realtime might not deliver it (dev mode, or a dropped connection).
+      const refreshGame = async (gameId: string) => {
+        try {
+          const response = await fetch(`/api/games?id=${gameId}`, { credentials: 'include' });
+          const body = await response.json();
+          if (body.game && get().activeGameId === gameId) handleRemoteGameUpdate(body.game);
+        } catch (error) {
+          log.error('Failed to refresh game', { err: error });
+        }
       };
 
       return {
@@ -185,6 +216,8 @@ export const useGameStore = create<GameStore>()(
       myRatingResult: null,
       ...NO_OFFERS,
       heartbeatIntervalId: null,
+      clock: null,
+      serverOffsetMs: 0,
       ui: initialUIState,
 
       // Enhanced game management actions
@@ -259,7 +292,12 @@ export const useGameStore = create<GameStore>()(
             ...NO_OFFERS,
             ...offerStateFromRow(row),
             myRatingResult: ratingResultFromRow(row, myColor),
+            clock: clockStateFromRow(row),
           });
+
+          // Replaying the moves can't tell a resignation, timeout or
+          // abandonment happened, so apply the row's end state too.
+          if (row.status !== 'in_progress') handleRemoteGameUpdate(row);
 
           get().addToHistory(gameManager.getGameState());
           get().subscribeToGame(gameId);
@@ -301,6 +339,7 @@ export const useGameStore = create<GameStore>()(
           myColor: puzzle.sideToMove,
           realtimeChannel: null,
           heartbeatIntervalId: null,
+          clock: null,
           ...NO_OFFERS,
           myRatingResult: null,
         });
@@ -315,20 +354,25 @@ export const useGameStore = create<GameStore>()(
         // The heartbeat also samples this client's round-trip time, which
         // each move reports for lag compensation (src/lib/lagCompensation.ts).
         // One beat goes out straight away so the first move has a sample.
+        // Its server timestamp also gives the offset the clock display
+        // needs to agree with the server on when a flag falls.
         moveRtt.reset();
+        serverClock.reset();
+        set({ serverOffsetMs: 0 });
         const beat = async () => {
           try {
             const sentAt = performance.now();
+            const sentAtWall = Date.now();
             const response = await fetch(`/api/games/${gameId}/heartbeat`, {
               method: 'POST',
               credentials: 'include',
             });
             moveRtt.add(performance.now() - sentAt);
             const body = await response.json();
+            serverClock.add(sentAtWall, Date.now(), body.timestamp);
+            if (get().serverOffsetMs !== serverClock.value) set({ serverOffsetMs: serverClock.value });
             if (body.success && body.data.status !== 'in_progress') {
-              const gameResponse = await fetch(`/api/games?id=${gameId}`, { credentials: 'include' });
-              const gameBody = await gameResponse.json();
-              if (gameBody.game) handleRemoteGameUpdate(gameBody.game);
+              await refreshGame(gameId);
             }
           } catch (error) {
             log.error('Heartbeat failed', { err: error });
@@ -365,7 +409,7 @@ export const useGameStore = create<GameStore>()(
         if (heartbeatIntervalId) {
           clearInterval(heartbeatIntervalId);
         }
-        set({ realtimeChannel: null, activeGameId: null, myColor: null, ...NO_OFFERS, myRatingResult: null, heartbeatIntervalId: null });
+        set({ realtimeChannel: null, activeGameId: null, myColor: null, ...NO_OFFERS, myRatingResult: null, heartbeatIntervalId: null, clock: null });
       },
 
       makeMove: async (from: Square, to: Square, promotion?: string): Promise<boolean> => {
@@ -385,6 +429,9 @@ export const useGameStore = create<GameStore>()(
             const body = await response.json();
             if (!body.success) {
               log.warn('Move rejected by server', { err: body.error });
+              // 409: the game moved on without us (e.g. my flag fell and the
+              // server ended the game), so pick up its real state.
+              if (response.status === 409) await refreshGame(activeGameId);
               return false;
             }
 
@@ -397,7 +444,20 @@ export const useGameStore = create<GameStore>()(
             }
 
             const updatedGameState = gameManager.getGameState();
-            set({ currentGame: updatedGameState });
+            const { clock } = get();
+            const newClock = body.data?.clock;
+            set({
+              currentGame: updatedGameState,
+              clock:
+                clock && newClock
+                  ? {
+                      ...clock,
+                      ...newClock,
+                      turn: body.data.turn ?? clock.turn,
+                      ...(body.data.gameEnd ? { status: 'completed', ended_at: newClock.last_move_at } : {}),
+                    }
+                  : clock,
+            });
             get().addToHistory(updatedGameState);
             get().clearUI();
             return true;
@@ -577,6 +637,22 @@ export const useGameStore = create<GameStore>()(
         if (!activeGameId) return;
         if (await postGameAction(activeGameId, 'rematch-decline')) {
           set({ rematchOfferedBy: null });
+        }
+      },
+
+      // Called (and repeated) by the clock display once the side to move is
+      // far enough past zero. Either player may claim; the server decides.
+      // Whatever the answer, re-read the game: on success it's over, and on
+      // a refusal the server's clock disagrees with ours, so re-sync it.
+      claimTimeout: async () => {
+        const { activeGameId, currentGame, clock } = get();
+        if (!activeGameId || currentGame?.status !== 'active' || clock?.status !== 'in_progress' || claimInFlight) return;
+        claimInFlight = true;
+        try {
+          await postGameAction(activeGameId, 'claim-timeout');
+          await refreshGame(activeGameId);
+        } finally {
+          claimInFlight = false;
         }
       },
 

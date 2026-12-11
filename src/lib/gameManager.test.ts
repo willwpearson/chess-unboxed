@@ -112,3 +112,12 @@ describe('BotManager', () => {
     expect(createBotPlayer('Bot', 'black', 'Grandmaster').rating).toBe(2000);
   });
 });
+
+describe('GameManager.loseOnTime', () => {
+  it('ends the game for the other side with a timeout reason', () => {
+    const manager = unboxed();
+    manager.loseOnTime('white');
+    expect(manager.getGameState()).toMatchObject({ status: 'finished', result: 'black-wins', endReason: 'timeout' });
+    expect(manager.isGameOver()).toBe(true);
+  });
+});
