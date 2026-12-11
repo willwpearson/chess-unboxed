@@ -36,6 +36,12 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
 
   // Delete account state
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const closeDeleteDialog = () => {
+    setShowDeleteDialog(false);
+    setDeleteConfirmText('');
+    setDeletePassword('');
+  };
 
   // Password change handler
   const handlePasswordChange = async () => {
@@ -99,8 +105,8 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
 
   // Delete account handler
   const handleDeleteAccount = async () => {
-    if (deleteConfirmText !== 'DELETE') {
-      onNotification({ type: 'error', message: 'Please type DELETE to confirm account deletion' });
+    if (deleteConfirmText !== 'DELETE' || !deletePassword) {
+      onNotification({ type: 'error', message: 'Enter your password and type DELETE to confirm' });
       return;
     }
 
@@ -113,6 +119,7 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
           'Content-Type': 'application/json',
         },
         credentials: 'include',
+        body: JSON.stringify({ password: deletePassword, confirmText: deleteConfirmText }),
       });
 
       if (!response.ok) {
@@ -209,7 +216,8 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
         </div>
       </Card>
 
-      {/* Danger Zone */}
+      {/* Danger Zone (guests have no password to confirm with) */}
+      {!isGuest && (
       <Card className="p-6 border-accent-danger">
         <div className="flex items-center space-x-3 mb-6">
           <AlertTriangle size={24} className="text-accent-danger" />
@@ -229,6 +237,7 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
           </Button>
         </div>
       </Card>
+      )}
 
       <ChangeEmailDialog
         isOpen={showEmailDialog}
@@ -310,7 +319,7 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
 
       {/* Delete Account Modal */}
       {showDeleteDialog && (
-        <Modal isOpen={showDeleteDialog} onClose={() => setShowDeleteDialog(false)} title="Delete Account">
+        <Modal isOpen={showDeleteDialog} onClose={closeDeleteDialog} title="Delete Account">
           <div className="space-y-4">
             <div className="flex items-center space-x-3 text-accent-danger mb-4">
               <AlertTriangle size={24} />
@@ -318,23 +327,36 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
             </div>
 
             <p className="text-fg">
-              This action <strong>cannot be undone</strong>. This will permanently delete your account
-              and remove all of your data from our servers, including:
+              This action <strong>cannot be undone</strong>. Deleting your account:
             </p>
 
             <ul className="list-disc list-inside text-fg-secondary space-y-1">
-              <li>Your profile and account information</li>
-              <li>All game history and statistics</li>
-              <li>Friend connections and messages</li>
-              <li>Tournament participation records</li>
-              <li>Any premium features or subscriptions</li>
+              <li>Removes your email, password, profile and ratings</li>
+              <li>Removes your friends, challenges and chat messages</li>
+              <li>Resigns any game you are still playing</li>
+              <li>Keeps games you played in your opponents&apos; history, shown as &ldquo;Deleted player&rdquo;</li>
+              <li>Frees your username for someone else</li>
             </ul>
 
-            <div className="border-t border-border-subtle pt-4 mt-6">
-              <p className="text-sm text-fg-secondary mb-4">
+            <div className="border-t border-border-subtle pt-4 mt-6 space-y-4">
+              <div>
+                <label htmlFor="delete-password" className="block text-sm font-medium text-fg mb-2">
+                  Your password
+                </label>
+                <input
+                  id="delete-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  className={inputClasses()}
+                />
+              </div>
+              <p className="text-sm text-fg-secondary">
                 Please type <strong>DELETE</strong> to confirm:
               </p>
               <input
+                aria-label="Type DELETE to confirm"
                 type="text"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
@@ -344,19 +366,13 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
             </div>
 
             <div className="flex justify-end space-x-4 mt-6">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setShowDeleteDialog(false);
-                  setDeleteConfirmText('');
-                }}
-              >
+              <Button variant="secondary" onClick={closeDeleteDialog}>
                 Cancel
               </Button>
               <Button
                 variant="danger"
                 onClick={handleDeleteAccount}
-                disabled={saving || deleteConfirmText !== 'DELETE'}
+                disabled={saving || deleteConfirmText !== 'DELETE' || !deletePassword}
               >
                 {saving ? 'Deleting...' : 'Delete Account'}
               </Button>
