@@ -180,4 +180,32 @@ describe('gameStore multiplayer rating result', () => {
     await useGameStore.getState().declineRematch();
     expect(useGameStore.getState().rematchOfferedBy).toBe('black');
   });
+
+  it('reports its measured round-trip time with each move, for lag compensation', async () => {
+    const calls: Array<[string, RequestInit | undefined]> = [];
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push([url, init]);
+        if (url.endsWith('/heartbeat')) {
+          clock += 140; // the heartbeat's round trip
+          return new Response(JSON.stringify({ success: true, data: { status: 'in_progress' } }), { status: 200 });
+        }
+        if (url.endsWith('/move')) {
+          return new Response(JSON.stringify({ success: true, data: {} }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ game: gameRow() }), { status: 200 });
+      })
+    );
+
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+    await vi.waitFor(() => expect(calls.some(([u]) => u.endsWith('/heartbeat'))).toBe(true));
+    await Promise.resolve();
+
+    expect(await useGameStore.getState().makeMove('e2', 'e4')).toBe(true);
+    const move = calls.find(([u]) => u.endsWith('/move'))!;
+    expect(JSON.parse(String(move[1]!.body))).toEqual({ from: 'e2', to: 'e4', rttMs: 140 });
+  });
 });

@@ -147,4 +147,54 @@ describe('POST /api/games/[gameId]/move', () => {
     const res = await POST(postRequest({ from: 'e2', to: 'e4' }, token), params());
     expect(res.status).toBe(400);
   });
+
+  describe('lag compensation', () => {
+    const token = () => signAuthToken({ userId: WHITE_ID, username: 'white' });
+    // White has 1s on the clock and has been thinking for `thinkMs`.
+    const timedRow = (thinkMs: number) =>
+      freshGameRow({
+        initial_time_sec: 60,
+        increment_sec: 2,
+        white_time_ms: 1000,
+        black_time_ms: 60_000,
+        last_move_at: new Date(Date.now() - thinkMs).toISOString(),
+      });
+    const storedWhiteTime = () => supabaseAdminMock.from.mock.results[1].value.update.mock.calls[0][0].white_time_ms;
+
+    it("credits the mover's reported round trip before checking the flag", async () => {
+      // 1.2s used of 1s: flagged without credit, saved by a 300ms round trip.
+      supabaseAdminMock.queueResults([ok(timedRow(1200)), ok(null)]);
+      const res = await POST(postRequest({ from: 'e2', to: 'e4', rttMs: 300 }, token()), params());
+      expect(res.status).toBe(200);
+      // 1000 - ~1200 + 300 + 2000 increment
+      expect(storedWhiteTime()).toBeGreaterThan(2000);
+      expect(storedWhiteTime()).toBeLessThanOrEqual(2100);
+    });
+
+    it('caps the credit, so a huge reported round trip cannot save a fallen flag', async () => {
+      supabaseAdminMock.queueResults([ok(timedRow(2000)), ok(null)]);
+      const res = await POST(postRequest({ from: 'e2', to: 'e4', rttMs: 60_000 }, token()), params());
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toBe('Your time has expired');
+      expect(applyRankedResultMock).toHaveBeenCalledWith(expect.anything(), BLACK_ID);
+    });
+
+    it('gives no credit without a report', async () => {
+      supabaseAdminMock.queueResults([ok(timedRow(1200)), ok(null)]);
+      expect((await POST(postRequest({ from: 'e2', to: 'e4' }, token()), params())).status).toBe(409);
+    });
+
+    it('never credits more than the move took', async () => {
+      supabaseAdminMock.queueResults([ok(timedRow(0)), ok(null)]);
+      await POST(postRequest({ from: 'e2', to: 'e4', rttMs: 500 }, token()), params());
+      // At most 1000 + elapsed(≈0, credited back) + 2000: the clock never goes up beyond the increment.
+      expect(storedWhiteTime()).toBeLessThanOrEqual(3000);
+    });
+
+    it('rejects a malformed round trip', async () => {
+      for (const rttMs of [-1, 1.5, 'fast', 60_001]) {
+        expect((await POST(postRequest({ from: 'e2', to: 'e4', rttMs }, token()), params())).status).toBe(400);
+      }
+    });
+  });
 });

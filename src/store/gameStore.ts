@@ -9,8 +9,12 @@ import { HEARTBEAT_INTERVAL_MS } from '@/lib/abandonmentConfig';
 import { createLogger } from '@/lib/logger';
 import { ratingResultFromRow, type RatingResult } from '@/lib/ratingResult';
 import { declinedOffers, offerStateFromRow, type OfferState } from '@/lib/gameOffers';
+import { RttEstimator } from '@/lib/lagCompensation';
 
 const log = createLogger('store/gameStore');
+
+/** Round-trip samples for the active game, reported with each move. */
+const moveRtt = new RttEstimator();
 
 const NO_OFFERS: OfferState & { drawDeclined: boolean; rematchDeclined: boolean } = {
   drawOfferedBy: null,
@@ -308,12 +312,18 @@ export const useGameStore = create<GameStore>()(
         // and runs regardless of Realtime availability — it's also how the
         // opponent's own presence gets refreshed, and how this client learns
         // an opponent was forfeited for going quiet (see abandonment.ts).
-        const heartbeatIntervalId = setInterval(async () => {
+        // The heartbeat also samples this client's round-trip time, which
+        // each move reports for lag compensation (src/lib/lagCompensation.ts).
+        // One beat goes out straight away so the first move has a sample.
+        moveRtt.reset();
+        const beat = async () => {
           try {
+            const sentAt = performance.now();
             const response = await fetch(`/api/games/${gameId}/heartbeat`, {
               method: 'POST',
               credentials: 'include',
             });
+            moveRtt.add(performance.now() - sentAt);
             const body = await response.json();
             if (body.success && body.data.status !== 'in_progress') {
               const gameResponse = await fetch(`/api/games?id=${gameId}`, { credentials: 'include' });
@@ -323,7 +333,9 @@ export const useGameStore = create<GameStore>()(
           } catch (error) {
             log.error('Heartbeat failed', { err: error });
           }
-        }, HEARTBEAT_INTERVAL_MS);
+        };
+        void beat();
+        const heartbeatIntervalId = setInterval(beat, HEARTBEAT_INTERVAL_MS);
         set({ heartbeatIntervalId });
 
         // In dev mode (NEXT_PUBLIC_DEV_MODE=true) `supabase` resolves to the
@@ -362,12 +374,14 @@ export const useGameStore = create<GameStore>()(
 
         if (currentGame?.mode !== 'bot' && activeGameId) {
           try {
+            const sentAt = performance.now();
             const response = await fetch(`/api/games/${activeGameId}/move`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               credentials: 'include',
-              body: JSON.stringify({ from, to, promotion }),
+              body: JSON.stringify({ from, to, promotion, rttMs: moveRtt.estimate() }),
             });
+            moveRtt.add(performance.now() - sentAt);
             const body = await response.json();
             if (!body.success) {
               log.warn('Move rejected by server', { err: body.error });

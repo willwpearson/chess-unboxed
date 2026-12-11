@@ -44,6 +44,24 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-11 — Basic lag compensation (M2)
+
+Done:
+- `src/lib/lagCompensation.ts`: `lagCreditMs(reportedRtt, elapsed)` = the reported round trip, capped at `LAG_CREDIT_CAP_MS` (500ms) and never more than the move took; `RttEstimator` keeps a rolling median of the last 5 round trips.
+- The client (`gameStore`) times every heartbeat and move request, sends one heartbeat as soon as it joins a game so the first move has a sample, and sends `rttMs` with each move.
+- `POST /api/games/[gameId]/move` credits `lagCreditMs(rttMs, elapsed)` before the flag check, so a move made in time but slowed by the network is accepted, and the credit carries into the stored clock.
+- `POST /api/games/[gameId]/claim-timeout` only awards a flag once the clock is below `-LAG_CREDIT_CAP_MS`, so a claim can't beat a move the move route would still accept.
+- Both routes read the clock through `readClock` (`src/lib/server/gameClock.ts`) instead of two copies of the same arithmetic.
+
+Decisions:
+- **Capped, client-reported RTT** (decided 2026-12-04), not per-player lag tracking. The client's number is untrusted; the cap is the whole defence. A client that always reports 500ms gains at most 0.5s a move, and since the credit never exceeds the move's elapsed time, no clock ever goes up beyond its increment.
+- Credit a full round trip, not half: the mover loses one leg hearing about the opponent's move and one sending their own.
+- The heartbeat round trip includes a little server work, so the estimate runs slightly high; the cap bounds that too.
+
+Not done:
+- The ticking clock in the UI is still cosmetic and doesn't show the credit; the stored clocks are corrected on the next update.
+- Nothing calls `claim-timeout` from the client yet (unchanged); flags fall through the move route or abandonment.
+
 ### Session: 2026-12-11 — In-game chat (M2)
 
 Done:
