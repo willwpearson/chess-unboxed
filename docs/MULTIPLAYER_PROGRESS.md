@@ -44,6 +44,11 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-11 — Fix: game history rejected some usernames
+
+Done:
+- `GET /api/users/profile/[username]/games` validated usernames against `^[a-zA-Z0-9_-]+$`, but signup (and guest creation) don't restrict characters, so a user like `john.doe` got a 400 and an empty "Recent Games". It now only bounds the length; the value is used solely in an `.eq()` filter, which is safe for any string. Regression test added.
+
 ### Session: 2026-12-11 — Friends list (M2)
 
 Done:
