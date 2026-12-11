@@ -30,6 +30,7 @@ function createBuilder(popNextResult: () => SupabaseResult): any {
     is: vi.fn(() => builder),
     in: vi.fn(() => builder),
     lt: vi.fn(() => builder),
+    gt: vi.fn(() => builder),
     or: vi.fn(() => builder),
     order: vi.fn(() => builder),
     limit: vi.fn(() => builder),

@@ -99,6 +99,13 @@
       "when": 1797013904919,
       "tag": "0013_big_scalphunter",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797015558682,
+      "tag": "0014_red_polaris",
+      "breakpoints": true
     }
   ]
 }

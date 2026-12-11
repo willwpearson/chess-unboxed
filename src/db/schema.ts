@@ -314,3 +314,17 @@ export const friendships = pgTable('friendships', {
   requesterIdx: index('friendships_requester_idx').on(table.requesterId),
   addresseeIdx: index('friendships_addressee_idx').on(table.addresseeId),
 }));
+
+// In-game chat between the two players of a game. Read and written only
+// through /api/games/[gameId]/chat (service role, player-checked) and
+// deliberately not added to the Realtime publication: the browser client
+// uses the publishable key, so Realtime couldn't limit who reads them.
+export const gameMessages = pgTable('game_messages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  gameId: uuid('game_id').notNull().references(() => games.id, { onDelete: 'cascade' }),
+  senderId: uuid('sender_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  body: text('body').notNull(),
+}, (table) => ({
+  gameCreatedIdx: index('game_messages_game_created_idx').on(table.gameId, table.createdAt),
+}));
