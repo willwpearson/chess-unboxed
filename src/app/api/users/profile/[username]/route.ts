@@ -18,11 +18,12 @@ export async function GET(
       );
     }
 
-    // Query user by username
+    // Public, unauthenticated route: select only what anyone may see.
+    // Never add email or other private columns here.
     const { data: user, error } = await supabaseAdmin
       .from('users')
       .select(`
-        id, email, username, display_name, bio, avatar_url, country, website,
+        id, username, display_name, bio, avatar_url, country, website,
         current_rating, peak_rating, total_games, wins, losses, draws,
         is_verified, created_at, last_seen
       `)
@@ -40,7 +41,6 @@ export async function GET(
     // Format the user object to match the expected User interface
     const formattedUser = {
       id: user.id,
-      email: user.email,
       username: user.username,
       display_name: user.display_name || user.username,
       bio: user.bio,
