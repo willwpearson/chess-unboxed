@@ -5,6 +5,17 @@ import { createLogger } from '@/lib/logger';
 
 const log = createLogger('hooks/useAuth');
 
+/**
+ * Each useAuth() call keeps its own copy of the user. Dispatch this window
+ * event after changing the account server-side (e.g. verifying the email) so
+ * every mounted copy, like the header's, refetches.
+ */
+export const AUTH_CHANGED_EVENT = 'auth:changed';
+
+export function notifyAuthChanged() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+}
+
 export interface User {
   id: string;
   email: string | null;
@@ -44,6 +55,8 @@ interface AuthActions {
   createGuestUser: () => Promise<{ success: boolean; error?: string }>;
   forgotPassword: (email: string) => Promise<{ success: boolean; error?: string; message?: string }>;
   resetPassword: (token: string, newPassword: string) => Promise<{ success: boolean; error?: string; message?: string }>;
+  verifyEmail: (token: string) => Promise<{ success: boolean; error?: string }>;
+  resendVerification: () => Promise<{ success: boolean; error?: string }>;
 }
 
 interface UseAuthReturn extends AuthState, AuthActions {}
@@ -125,6 +138,17 @@ class AuthService {
       method: 'POST',
       body: JSON.stringify({ token, newPassword }),
     });
+  }
+
+  async verifyEmail(token: string) {
+    return this.request('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+  }
+
+  async resendVerification() {
+    return this.request('/auth/resend-verification', { method: 'POST' });
   }
 }
 
@@ -285,9 +309,33 @@ export function useAuth(): UseAuthReturn {
     }
   };
 
-  // Initialize auth state on mount
+  const verifyEmail = async (token: string) => {
+    try {
+      await authService.verifyEmail(token);
+      notifyAuthChanged();
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Failed to verify email' };
+    }
+  };
+
+  const resendVerification = async () => {
+    try {
+      const response = await authService.resendVerification();
+      // Verified in another tab since this page loaded: catch up instead.
+      if (response.data?.alreadyVerified) notifyAuthChanged();
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Failed to send email' };
+    }
+  };
+
+  // Initialize auth state on mount, and refetch when the account changes.
   useEffect(() => {
     refreshUser();
+    const onAuthChanged = () => refreshUser();
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+    return () => window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
   }, []);
 
   return {
@@ -299,5 +347,7 @@ export function useAuth(): UseAuthReturn {
     createGuestUser,
     forgotPassword,
     resetPassword,
+    verifyEmail,
+    resendVerification,
   };
 }

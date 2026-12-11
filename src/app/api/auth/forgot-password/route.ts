@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { z } from 'zod';
-import crypto from 'crypto';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import { sendPasswordResetEmail } from '@/lib/email';
 import { createLogger } from '@/lib/logger';
+import { appUrl, createAuthToken } from '@/lib/server/authTokens';
 
 const log = createLogger('api/auth/forgot-password');
 
@@ -56,8 +56,7 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (user) {
-        const rawToken = crypto.randomBytes(32).toString('hex');
-        const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+        const { rawToken, tokenHash } = createAuthToken();
 
         await supabaseAdmin.from('password_reset_tokens').insert({
           user_id: user.id,
@@ -65,8 +64,7 @@ export async function POST(request: NextRequest) {
           expires_at: new Date(Date.now() + RESET_TOKEN_TTL_MS).toISOString(),
         });
 
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-        const resetUrl = `${appUrl}/reset-password?token=${rawToken}`;
+        const resetUrl = `${appUrl()}/reset-password?token=${rawToken}`;
 
         try {
           await sendPasswordResetEmail(user.email, resetUrl);

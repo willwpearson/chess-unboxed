@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
   if (queueType === 'ranked') {
     const { data: user, error: userError } = await supabaseAdmin
       .from('users')
-      .select('is_guest')
+      .select('is_guest, is_verified')
       .eq('id', userId)
       .single();
     if (userError || !user) {
@@ -76,6 +76,12 @@ export async function POST(request: NextRequest) {
     if (user.is_guest) {
       return NextResponse.json(
         { success: false, error: 'Guest accounts cannot play ranked matches' },
+        { status: 403 }
+      );
+    }
+    if (!user.is_verified) {
+      return NextResponse.json(
+        { success: false, error: 'Verify your email to play ranked matches' },
         { status: 403 }
       );
     }

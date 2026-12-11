@@ -33,4 +33,37 @@ describe('Header', () => {
 
     expect(screen.queryByRole('link', { name: /puzzles/i })).not.toBeInTheDocument();
   });
+
+  it('prompts an unverified account to verify its email', () => {
+    useAuthMock.mockReturnValue({
+      user: authedUser({ email: 'tester@example.com', is_verified: false }),
+      isAuthenticated: true,
+      isGuest: false,
+      logout: vi.fn(),
+      resendVerification: vi.fn(),
+    });
+    render(<Header />);
+    expect(screen.getByRole('button', { name: 'Resend email' })).toBeInTheDocument();
+  });
+
+  it('does not prompt verified accounts or guests', () => {
+    useAuthMock.mockReturnValue({
+      user: authedUser({ email: 'tester@example.com', is_verified: true }),
+      isAuthenticated: true,
+      isGuest: false,
+      logout: vi.fn(),
+    });
+    const { unmount } = render(<Header />);
+    expect(screen.queryByRole('button', { name: 'Resend email' })).not.toBeInTheDocument();
+    unmount();
+
+    useAuthMock.mockReturnValue({
+      user: authedUser({ email: null, is_verified: false }),
+      isAuthenticated: true,
+      isGuest: true,
+      logout: vi.fn(),
+    });
+    render(<Header />);
+    expect(screen.queryByRole('button', { name: 'Resend email' })).not.toBeInTheDocument();
+  });
 });
