@@ -104,8 +104,21 @@ describe('GET /api/users/profile/[username]/games', () => {
     expect(own.data.hidden).toBe(false);
   });
 
+  it('accepts any username signup allows, passing it only to .eq()', async () => {
+    supabaseAdminMock.queueResults([owner(), ok([])]);
+    const res = await GET(request(), params('john.doe'));
+    expect(res.status).toBe(200);
+    expect(builders()[0].eq).toHaveBeenCalledWith('username', 'john.doe');
+    expect(builders()[0].or).not.toHaveBeenCalled();
+
+    supabaseAdminMock.from.mockClear();
+    supabaseAdminMock.queueResult(fail('not found'));
+    expect((await GET(request(), params('odd name,or(x)'))).status).toBe(404);
+    expect(builders()[0].eq).toHaveBeenCalledWith('username', 'odd name,or(x)');
+  });
+
   it('validates the username and cursor before querying', async () => {
-    expect((await GET(request(), params('bad name,or'))).status).toBe(400);
+    expect((await GET(request(), params('x'.repeat(101)))).status).toBe(400);
     expect((await GET(request('?before=yesterday'), params())).status).toBe(400);
     expect(supabaseAdminMock.from).not.toHaveBeenCalled();
   });

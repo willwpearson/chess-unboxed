@@ -29,7 +29,9 @@ const HISTORY_COLUMNS = [
 ].join(', ');
 
 const querySchema = z.object({
-  username: z.string().min(1).max(30).regex(/^[a-zA-Z0-9_-]+$/, 'Invalid username'),
+  // Signup doesn't restrict username characters, so neither can this. It's
+  // only ever used in an .eq() filter, never interpolated into a query string.
+  username: z.string().min(1).max(100),
   // Cursor: the created_at of the last game on the previous page.
   before: z.string().datetime({ offset: true }).optional(),
 });
