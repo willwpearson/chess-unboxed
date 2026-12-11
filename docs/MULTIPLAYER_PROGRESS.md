@@ -44,6 +44,20 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-11 — Profile game history & replay (M2)
+
+Done:
+- `GET /api/users/profile/[username]/games?before=<iso>` — a player's finished (`completed`/`abandoned`) games, newest first, 20 per page. Keyset pagination on `created_at` (fetch 21 rows; `nextCursor` = last row's `created_at`). Each entry is from the profile owner's point of view (colour, opponent, win/loss/draw/aborted, own rating change, move count) and never includes the move list. A `private` profile's history is shown only to its owner (`hidden: true` otherwise).
+- `src/lib/server/playerSummaries.ts` — shared `{id, username, display_name}` lookup by id list; also used by `GET /api/games?id=` to return `players` for the replay header (a lookup failure just omits names).
+- `/game/[id]/replay` — read-only replay of any game: opens on the final position, first/prev/next/last buttons plus ←/→/Home/End, flip board, clickable move list. Positions come from `buildGameReplay` (`src/lib/gameReplay.ts`) on top of `replayMoves`, so replay uses the same rules core as the server; a game whose moves no longer replay shows an explanation instead of a wrong board.
+- `useReplayCursor` hook and `ReplayControls` component, reusable for the future analysis board.
+- Profile pages show a `GameHistoryList` with "Load more"; each row links to its replay.
+- `lt` added to devDb and `in`/`lt` to the Supabase test mock.
+
+Not done:
+- Replays are public by game id, like `/api/games?id=` already was — the history list respects `profile_visibility`, but a known game id is viewable regardless.
+- No "Review game" link from the game-over modal yet; free-play analysis belongs to the separate "Game replay & analysis board" story.
+
 ### Session: 2026-12-11 — Change email (M2)
 
 - `POST /api/users/change-email` takes `{ newEmail, currentPassword }`. It re-checks the password, is rate-limited to 5 per 15 minutes per account, and refuses the current address or one already in use. It then emails a confirmation link to the **new** address. The account email doesn't change until that link is opened.

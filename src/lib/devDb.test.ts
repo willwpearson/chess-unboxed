@@ -63,4 +63,11 @@ describe('devDb', () => {
     const { data: kept } = await devDb.from('games').select('*').eq('id', 'keep-me');
     expect(kept).toHaveLength(1);
   });
+
+  it('lt filters strictly below the value', async () => {
+    await devDb.from('games').insert({ id: 'lt-a', created_at: '2026-01-01T00:00:00.000Z' });
+    await devDb.from('games').insert({ id: 'lt-b', created_at: '2026-01-02T00:00:00.000Z' });
+    const { data } = await devDb.from('games').select('*').in('id', ['lt-a', 'lt-b']).lt('created_at', '2026-01-02T00:00:00.000Z');
+    expect(data.map((g: any) => g.id)).toEqual(['lt-a']);
+  });
 });

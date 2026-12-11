@@ -58,6 +58,30 @@ describe('GET /api/games', () => {
     expect(builders()[0].eq).toHaveBeenCalledWith('id', GAME_ID);
   });
 
+  it("includes both players' public names", async () => {
+    supabaseAdminMock.queueResults([
+      ok({ id: GAME_ID, white_player_id: 'w', black_player_id: 'b' }),
+      ok([
+        { id: 'w', username: 'alice', display_name: 'Alice' },
+        { id: 'b', username: 'bob', display_name: null },
+      ]),
+    ]);
+    const body = await (await GET(gamesRequest(`?id=${GAME_ID}`))).json();
+    expect(body.players).toEqual({
+      w: { id: 'w', username: 'alice', display_name: 'Alice' },
+      b: { id: 'b', username: 'bob', display_name: 'bob' },
+    });
+    expect(builders()[1].select).toHaveBeenCalledWith('id, username, display_name');
+  });
+
+  it('still returns the game when the name lookup fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    supabaseAdminMock.queueResults([ok({ id: GAME_ID, white_player_id: 'w', black_player_id: 'b' }), fail('db down')]);
+    const res = await GET(gamesRequest(`?id=${GAME_ID}`));
+    expect(res.status).toBe(200);
+    expect((await res.json()).players).toEqual({});
+  });
+
   it('returns 404 for an unknown game', async () => {
     supabaseAdminMock.queueResult(fail('not found'));
     expect((await GET(gamesRequest(`?id=${GAME_ID}`))).status).toBe(404);

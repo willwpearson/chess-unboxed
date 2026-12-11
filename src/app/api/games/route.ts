@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase';
 import { createLogger } from '@/lib/logger';
+import { fetchPlayerSummaries } from '@/lib/server/playerSummaries';
 
 const log = createLogger('api/games');
 
@@ -48,7 +49,7 @@ const querySchema = z
   });
 
 /**
- * GET /api/games?id=<uuid>      one game
+ * GET /api/games?id=<uuid>      one game, plus { players } names keyed by id
  * GET /api/games?player=<uuid>  that player's most recent games
  */
 export async function GET(request: NextRequest) {
@@ -73,7 +74,15 @@ export async function GET(request: NextRequest) {
       if (error || !game) {
         return NextResponse.json({ error: 'Game not found' }, { status: 404 });
       }
-      return NextResponse.json({ game });
+      // Names for the replay header; a lookup failure just leaves them out.
+      const row = game as unknown as { white_player_id: string | null; black_player_id: string | null };
+      let players = {};
+      try {
+        players = await fetchPlayerSummaries([row.white_player_id, row.black_player_id]);
+      } catch (namesError) {
+        log.warn('Failed to load player names', { err: namesError, gameId });
+      }
+      return NextResponse.json({ game, players });
     }
 
     const { data: games, error } = await supabaseAdmin
