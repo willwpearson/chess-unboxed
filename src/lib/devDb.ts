@@ -177,6 +177,11 @@ class QueryBuilder {
     return this;
   }
 
+  gt(col: string, value: any) {
+    this.filters.push((row) => row[col] > value);
+    return this;
+  }
+
   in(col: string, values: any[]) {
     this.filters.push((row) => values.includes(row[col]));
     return this;

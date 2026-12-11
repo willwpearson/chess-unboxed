@@ -20,6 +20,8 @@ import { ArrowLeft, Users } from 'lucide-react';
 import { createLogger } from '@/lib/logger';
 import { RematchControls } from '@/components/game/RematchControls';
 import { rematchStatus } from '@/lib/gameOffers';
+import { GameChat } from '@/components/game/GameChat';
+import { useGameChat } from '@/hooks/useGameChat';
 
 const log = createLogger('game/[id]');
 
@@ -50,6 +52,7 @@ export default function MultiplayerGamePage() {
   } = useGameStore();
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const chat = useGameChat(params.id);
   const [showGameOverModal, setShowGameOverModal] = useState(false);
   const prevStatusRef = useRef(currentGame?.status);
 
@@ -227,6 +230,7 @@ export default function MultiplayerGamePage() {
               isWraparoundMode={true}
               gameInfo={pgnInfoForGame(currentGame)}
             />
+            {user && <GameChat chat={chat} myUserId={user.id} />}
           </div>
         </div>
       </div>

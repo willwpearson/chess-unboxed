@@ -70,4 +70,11 @@ describe('devDb', () => {
     const { data } = await devDb.from('games').select('*').in('id', ['lt-a', 'lt-b']).lt('created_at', '2026-01-02T00:00:00.000Z');
     expect(data.map((g: any) => g.id)).toEqual(['lt-a']);
   });
+
+  it('gt filters strictly above the value', async () => {
+    await devDb.from('games').insert({ id: 'gt-a', created_at: '2026-01-01T00:00:00.000Z' });
+    await devDb.from('games').insert({ id: 'gt-b', created_at: '2026-01-02T00:00:00.000Z' });
+    const { data } = await devDb.from('games').select('*').in('id', ['gt-a', 'gt-b']).gt('created_at', '2026-01-01T00:00:00.000Z');
+    expect(data.map((g: any) => g.id)).toEqual(['gt-b']);
+  });
 });

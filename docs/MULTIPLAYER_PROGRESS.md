@@ -44,6 +44,22 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-11 — In-game chat (M2)
+
+Done:
+- New `game_messages` table (migration `0014`): game, sender, body, timestamp; indexed on `(game_id, created_at)`, cascades with the game or the user.
+- `GET/POST /api/games/[gameId]/chat` (players only via `loadGameForPlayer`; no chat in bot games). Messages are tidied and capped at 200 characters (`normalizeChatMessage` in `src/lib/gameChat.ts`), and sending is rate limited to 20 a minute per user. `GET ?after=<iso>` returns only newer messages; the first load also returns `opponentIsFriend`.
+- `useGameChat` + `GameChat` panel under the move list. Chat starts **on with friends and off with everyone else**; the player can turn it on or mute it, and that choice is remembered per game in localStorage.
+
+Decisions:
+- **Polling, not Realtime.** The browser's Supabase client uses the publishable key, so putting `game_messages` in the Realtime publication would let anyone with a game id read its chat. The client polls every 3s while chat is on and the tab is visible; a muted chat doesn't poll at all.
+- Muting is client-side: the opponent can still send, you just don't fetch or see it. Messages are stored server-side either way, which is what a later report/moderation feature would need.
+- Opponents are shown as "Opponent" rather than by name; the names are already in the game header.
+
+Not done:
+- No unread badge or sound when chat is collapsed/muted, no report button or word filter.
+- Chat stays available after the game ends (useful for "gg"); it isn't shown on the replay page.
+
 ### Session: 2026-12-11 — Fix: game history rejected some usernames
 
 Done:
