@@ -25,6 +25,7 @@ describe('Header', () => {
 
     const link = screen.getByRole('link', { name: /puzzles/i });
     expect(link).toHaveAttribute('href', '/puzzles');
+    expect(screen.getByRole('link', { name: /friends/i })).toHaveAttribute('href', '/friends');
   });
 
   it('omits the nav links when logged out', () => {
@@ -32,6 +33,7 @@ describe('Header', () => {
     render(<Header />);
 
     expect(screen.queryByRole('link', { name: /puzzles/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /friends/i })).not.toBeInTheDocument();
   });
 
   it('prompts an unverified account to verify its email', () => {

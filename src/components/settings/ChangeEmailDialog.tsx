@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { inputClasses } from './inputClasses';
+import { inputClasses } from '@/components/ui/inputClasses';
 
 export interface ChangeEmailDialogProps {
   isOpen: boolean;

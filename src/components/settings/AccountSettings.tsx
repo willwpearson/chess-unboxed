@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { createLogger } from '@/lib/logger';
 import { passwordError } from '@/lib/passwordPolicy';
 import { ChangeEmailDialog } from './ChangeEmailDialog';
-import { inputClasses } from './inputClasses';
+import { inputClasses } from '@/components/ui/inputClasses';
 
 const log = createLogger('components/settings/AccountSettings');
 

@@ -5,6 +5,7 @@ import { getAuthUserId } from '@/lib/server/authUser';
 import { rateLimit } from '@/lib/rateLimit';
 import { generateInviteCode } from '@/lib/inviteCode';
 import { createLogger } from '@/lib/logger';
+import { areFriends } from '@/lib/server/friends';
 
 const log = createLogger('api/lobbies');
 
@@ -18,6 +19,8 @@ const createLobbySchema = z
     initialTimeSec: z.number().int().positive().optional(),
     incrementSec: z.number().int().nonnegative().optional(),
     colorPreference: z.enum(['white', 'black', 'random']).optional().default('random'),
+    // Challenge a friend directly: only they can join the lobby.
+    friendUsername: z.string().trim().min(1).max(50).optional(),
   })
   .refine(
     (data) => data.timeControl === null || (data.initialTimeSec != null && data.incrementSec != null),
@@ -59,6 +62,27 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'Invalid request body' }, { status: 400 });
   }
 
+  let invitedUserId: string | null = null;
+  if (body.friendUsername) {
+    const { data: friend } = await supabaseAdmin
+      .from('users')
+      .select('id')
+      .eq('username', body.friendUsername)
+      .eq('is_active', true)
+      .single();
+    let isFriend = false;
+    try {
+      isFriend = !!friend && (await areFriends(userId, friend.id));
+    } catch (err) {
+      log.error('Friend check failed', { err, userId });
+      return NextResponse.json({ success: false, error: 'Failed to create lobby' }, { status: 500 });
+    }
+    if (!friend || !isFriend) {
+      return NextResponse.json({ success: false, error: 'You can only challenge your friends' }, { status: 403 });
+    }
+    invitedUserId = friend.id;
+  }
+
   const inviteCode = await generateUniqueInviteCode();
   if (!inviteCode) {
     return NextResponse.json({ success: false, error: 'Failed to generate an invite code' }, { status: 500 });
@@ -75,6 +99,7 @@ export async function POST(request: NextRequest) {
       initial_time_sec: body.initialTimeSec ?? null,
       increment_sec: body.incrementSec ?? null,
       host_color_preference: body.colorPreference,
+      invited_user_id: invitedUserId,
       expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
     })
     .select('*')

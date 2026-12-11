@@ -18,7 +18,8 @@ interface LobbyRow {
   id: string;
   host_id: string;
   invite_code: string;
-  status: 'waiting' | 'active' | 'cancelled' | 'expired';
+  status: 'waiting' | 'active' | 'cancelled' | 'declined' | 'expired';
+  invited_user_id?: string | null;
   game_id: string | null;
   time_control: string | null;
   initial_time_sec: number | null;
@@ -30,6 +31,8 @@ export default function PrivateLobbyWaitingRoomPage() {
   const { isAuthenticated, isLoading, user } = useAuth();
 
   const [lobby, setLobby] = useState<LobbyRow | null>(null);
+  // For a friend challenge: who we're waiting on.
+  const [invitee, setInvitee] = useState<{ username: string; display_name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -54,6 +57,7 @@ export default function PrivateLobbyWaitingRoomPage() {
       return null;
     }
     setLobby(body.data.lobby as LobbyRow);
+    setInvitee(body.data.invitee ?? null);
     return body.data.lobby as LobbyRow;
   }, [params.lobbyId]);
 
@@ -174,7 +178,15 @@ export default function PrivateLobbyWaitingRoomPage() {
   }
 
   const shareLink = typeof window !== 'undefined' ? `${window.location.origin}/play/unboxed/private?code=${lobby.invite_code}` : '';
-  const isTerminal = lobby.status === 'cancelled' || lobby.status === 'expired';
+  const isTerminal = lobby.status === 'cancelled' || lobby.status === 'declined' || lobby.status === 'expired';
+  const terminalTitle =
+    lobby.status === 'expired'
+      ? invitee
+        ? `${invitee.display_name} didn't respond in time`
+        : 'This lobby expired'
+      : lobby.status === 'declined'
+      ? `${invitee?.display_name ?? 'Your friend'} declined the challenge`
+      : 'Lobby cancelled';
 
   return (
     <>
@@ -192,15 +204,17 @@ export default function PrivateLobbyWaitingRoomPage() {
             <Card className="p-8 text-center">
               {isTerminal ? (
                 <>
-                  <h2 className="text-2xl font-bold text-fg mb-4">
-                    {lobby.status === 'expired' ? 'This lobby expired' : 'Lobby cancelled'}
-                  </h2>
+                  <h2 className="text-2xl font-bold text-fg mb-4">{terminalTitle}</h2>
                   <Button onClick={() => router.push('/play/unboxed/private')}>Create a New Lobby</Button>
                 </>
               ) : (
                 <>
-                  <h2 className="text-xl font-bold text-fg mb-2">Invite Code</h2>
-                  <p className="text-sm text-fg-secondary mb-6">Share this with the person you want to play.</p>
+                  <h2 className="text-xl font-bold text-fg mb-2">{invitee ? `Challenge sent to ${invitee.display_name}` : 'Invite Code'}</h2>
+                  <p className="text-sm text-fg-secondary mb-6">
+                    {invitee
+                      ? "It's on their friends list. Only they can join with this code."
+                      : 'Share this with the person you want to play.'}
+                  </p>
 
                   <div className="text-4xl font-mono tracking-[0.3em] font-bold text-accent-primary mb-6 bg-surface-sunken rounded-lg py-4">
                     {lobby.invite_code}
@@ -219,7 +233,7 @@ export default function PrivateLobbyWaitingRoomPage() {
 
                   <div className="flex items-center justify-center space-x-3 mb-8 text-fg-secondary">
                     <LoadingSpinner size="sm" />
-                    <span>Waiting for opponent…</span>
+                    <span>{invitee ? `Waiting for ${invitee.display_name}…` : 'Waiting for opponent…'}</span>
                   </div>
 
                   <Button variant="danger" onClick={handleCancel} disabled={isCancelling}>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getAuthUserId } from '@/lib/server/authUser';
 import { recordHeartbeatAndCheckAbandonment } from '@/lib/server/abandonment';
+import { touchLastSeen } from '@/lib/server/lastSeen';
 import type { PieceColor } from '@/types/game';
 
 // Unrate-limited, like GET /api/matchmaking/status and GET
@@ -44,6 +45,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const { abandoned, game: updatedGame } = await recordHeartbeatAndCheckAbandonment(game, myColor, userId);
+  // Doubles as presence for the friends list (throttled, best-effort).
+  await touchLastSeen(userId);
 
   return NextResponse.json({
     success: true,

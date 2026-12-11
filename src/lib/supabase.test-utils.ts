@@ -10,15 +10,16 @@ import { vi } from 'vitest';
 
 export interface SupabaseResult<T = any> {
   data: T | null;
-  error: { message: string } | null;
+  error: { message: string; code?: string } | null;
 }
 
 export function ok<T>(data: T): SupabaseResult<T> {
   return { data, error: null };
 }
 
-export function fail(message: string): SupabaseResult<never> {
-  return { data: null, error: { message } };
+/** A failed query; pass a Postgres error code (e.g. '23505') when the code under test checks it. */
+export function fail(message: string, code?: string): SupabaseResult<never> {
+  return { data: null, error: code ? { message, code } : { message } };
 }
 
 function createBuilder(popNextResult: () => SupabaseResult): any {

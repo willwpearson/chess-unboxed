@@ -44,6 +44,35 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-11 — Friends list (M2)
+
+Done:
+- `friendships` table (migration 0013): one row per pair, enforced by a unique index on `(least(requester, addressee), greatest(...))`, so two people can't create rows both ways. `status` is `pending` → `accepted`. Declining, cancelling and unfriending delete the row. Rows cascade when a user is deleted.
+- Routes:
+  - `GET /api/friends` returns friends with presence, incoming and outgoing requests, and open challenges.
+  - `POST /api/friends { username }` sends a request. If that player already asked you, it accepts theirs instead. Guests can't send or receive requests, `allow_friend_requests` is respected, and sending is limited to 30 per hour.
+  - `POST /api/friends/[id]/accept` can only be used by the addressee.
+  - `DELETE /api/friends/[id]` works for either side and also withdraws open challenges between the pair.
+  - Friendship queries use one `.eq()` per direction, never an interpolated `.or()`.
+- **Online status (decided: polling, not Realtime presence).**
+  - `touchLastSeen` updates `users.last_seen` at most once a minute; it's a conditional `.lt()` update, so most calls write nothing. It runs from the game heartbeat and from the friends-list poll (every 30s while the tab is visible). `/me` and login already updated it.
+  - A friend is "online" if seen in the last 2 minutes, and "in a game" if they also have an `in_progress` game. Users with `show_online_status = false` always read as offline.
+- Challenge from the list:
+  - It reuses private lobbies with a new `lobbies.invited_user_id`. `POST /api/lobbies` accepts `friendUsername` and requires an accepted friendship.
+  - `/api/lobbies/join` rejects anyone but the invitee.
+  - The invitee can decline through `/api/lobbies/[id]/cancel`, which sets the new `declined` status.
+  - The waiting room names the friend and says when they declined or let it expire.
+- UI:
+  - `/friends` page (`FriendsPanel` + `useFriends`), with a Friends link in the header.
+  - "Challenge" opens the private-lobby hub with `?friend=<username>`.
+  - `inputClasses` moved to `src/components/ui`, since it's now shared by settings and friends.
+- Added the first tests for the lobby routes and the heartbeat route.
+
+Not done:
+- No notification outside `/friends`: a challenge or request only appears once you open the friends page.
+- The `friends` value of `profile_visibility` still isn't enforced anywhere. The public profile ignores visibility entirely, and game history only hides `private`.
+- The public profile still shows an "online" dot from `last_seen` even when `show_online_status` is off.
+
 ### Session: 2026-12-11 — Fix: public profile leaked email
 
 Done:
