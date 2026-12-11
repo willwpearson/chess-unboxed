@@ -8,6 +8,7 @@ import React from 'react';
 import { Card } from '@/components/ui/Card';
 import { cn } from '@/lib/utils';
 import { User } from '@/hooks/useAuth';
+import { GameHistoryList } from './GameHistoryList';
 import { 
   User as UserIcon, 
   Trophy, 
@@ -343,6 +344,8 @@ export function UserProfile({ user, className = '' }: UserProfileProps) {
           </Card>
         </div>
       </Card>
+
+      <GameHistoryList username={user.username} />
     </div>
   );
 }
