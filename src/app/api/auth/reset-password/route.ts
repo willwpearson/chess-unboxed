@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import crypto from 'crypto';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import { createLogger } from '@/lib/logger';
 import { passwordSchema, PASSWORD_HASH_ROUNDS } from '@/lib/passwordPolicy';
+import { hashAuthToken, isAuthTokenRedeemable } from '@/lib/server/authTokens';
 
 const log = createLogger('api/auth/reset-password');
 
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { token, newPassword } = resetPasswordSchema.parse(body);
 
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const tokenHash = hashAuthToken(token);
 
     const { data: resetToken, error: tokenError } = await supabaseAdmin
       .from('password_reset_tokens')
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(INVALID_TOKEN_RESPONSE, { status: 400 });
     }
 
-    if (resetToken.used_at || new Date(resetToken.expires_at) < new Date()) {
+    if (!isAuthTokenRedeemable(resetToken)) {
       return NextResponse.json(INVALID_TOKEN_RESPONSE, { status: 400 });
     }
 

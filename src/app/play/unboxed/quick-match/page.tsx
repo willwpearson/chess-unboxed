@@ -23,7 +23,14 @@ const TIME_CONTROL_ICONS: Record<TimeControlBucket, any> = {
 
 export default function QuickMatchHubPage() {
   const router = useRouter();
-  const { isAuthenticated, isLoading, isGuest } = useAuth();
+  const { isAuthenticated, isLoading, isGuest, user } = useAuth();
+  // Ranked needs a real account with a verified email (enforced server-side too).
+  const canPlayRanked = !isGuest && !!user?.is_verified;
+  const rankedHint = isGuest
+    ? 'Sign up to play ranked'
+    : canPlayRanked
+      ? 'Affects your ELO rating'
+      : 'Verify your email to play ranked';
 
   const [queueType, setQueueType] = useState<'ranked' | 'casual'>('casual');
   const [timeControl, setTimeControl] = useState<TimeControlBucket>('blitz');
@@ -44,12 +51,12 @@ export default function QuickMatchHubPage() {
     }
   }, [isAuthenticated, isLoading, router]);
 
-  // Guests can't select ranked at all — if a guest session lands here with
-  // 'ranked' already selected (shouldn't happen since it starts as
+  // Guests and unverified accounts can't select ranked at all — if one lands
+  // here with 'ranked' already selected (shouldn't happen since it starts as
   // 'casual'), fall back to casual rather than letting the request 403.
   useEffect(() => {
-    if (isGuest && queueType === 'ranked') setQueueType('casual');
-  }, [isGuest, queueType]);
+    if (!canPlayRanked && queueType === 'ranked') setQueueType('casual');
+  }, [canPlayRanked, queueType]);
 
   const handleFindMatch = async () => {
     setIsSearching(true);
@@ -127,15 +134,13 @@ export default function QuickMatchHubPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => !isGuest && setQueueType('ranked')}
-                  disabled={isGuest}
-                  className={isGuest ? 'cursor-not-allowed opacity-50' : ''}
+                  onClick={() => canPlayRanked && setQueueType('ranked')}
+                  disabled={!canPlayRanked}
+                  className={!canPlayRanked ? 'cursor-not-allowed opacity-50' : ''}
                 >
-                  <Card interactive={!isGuest} className={`p-4 text-center ${queueType === 'ranked' ? 'ring-2 ring-accent-primary' : ''}`}>
+                  <Card interactive={canPlayRanked} className={`p-4 text-center ${queueType === 'ranked' ? 'ring-2 ring-accent-primary' : ''}`}>
                     <div className="font-semibold text-fg">Ranked</div>
-                    <div className="text-xs text-fg-secondary">
-                      {isGuest ? 'Sign up to play ranked' : 'Affects your ELO rating'}
-                    </div>
+                    <div className="text-xs text-fg-secondary">{rankedHint}</div>
                   </Card>
                 </button>
               </div>

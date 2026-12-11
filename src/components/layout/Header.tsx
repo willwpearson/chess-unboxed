@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AuthModal } from '@/components/auth/AuthModal';
+import { VerifyEmailBanner } from '@/components/auth/VerifyEmailBanner';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Settings, Crown, LogOut, User, LayoutDashboard, Sun, Moon, Puzzle } from 'lucide-react';
 
 export function Header() {
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, isGuest, logout, resendVerification } = useAuth();
   const { resolvedTheme, toggleTheme } = useTheme();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode] = useState<'login' | 'register'>('login');
@@ -103,6 +104,10 @@ export function Header() {
           </div>
         </div>
       </div>
+
+      {isAuthenticated && !isGuest && user?.email && !user.is_verified && (
+        <VerifyEmailBanner email={user.email} onResend={resendVerification} />
+      )}
 
       {/* Auth Modal */}
       <AuthModal

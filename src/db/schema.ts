@@ -68,6 +68,20 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
   userIdx: index('password_reset_tokens_user_id_idx').on(table.userId),
 }));
 
+// Email verification: same shape and reasoning as passwordResetTokens (only
+// the SHA-256 of the emailed token is stored, single use via usedAt). Kept as
+// its own table so a verification link can never be replayed as a reset link.
+export const emailVerificationTokens = pgTable('email_verification_tokens', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+}, (table) => ({
+  userIdx: index('email_verification_tokens_user_id_idx').on(table.userId),
+}));
+
 // Phase 2: private invite-code lobbies. A lobby is a pre-game handshake —
 // once a second player joins, a `games` row is created and the lobby just
 // points at it (`gameId`) for the host's waiting-room to redirect on. No

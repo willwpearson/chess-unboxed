@@ -44,6 +44,14 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-04 — Email verification (M2)
+
+- Registration emails a verification link, `/verify-email?token=…`. The `users.is_verified` column already existed. The tokens live in their own `email_verification_tokens` table (migration `0011`), which has the same shape as `password_reset_tokens`: only the SHA-256 is stored, the token is single use and it expires after 24 hours. A separate table means a verification token can never be replayed as a reset token. Token creation and hashing are shared in `src/lib/server/authTokens.ts`.
+- The emailed link opens a page that POSTs the token (`/api/auth/verify-email`). Verification never happens on a GET, so mail scanners that prefetch links can't use up the token. The token is claimed with a conditional update (`used_at is null`), so it works once even if two requests race. No session is needed, because holding the token proves control of the inbox.
+- If the email fails to send, registration still succeeds. Signed-in unverified accounts see a header banner with "Resend email" (`/api/auth/resend-verification`, rate-limited to 3 per hour per account).
+- Ranked matchmaking requires `is_verified` (`/api/matchmaking/join`). Casual play doesn't. Existing accounts were not grandfathered in: they verify through the banner.
+- `useAuth` state is per hook instance. A `window` event (`AUTH_CHANGED_EVENT`) makes every mounted copy refetch after the account changes, such as the header after verification.
+
 ### Session: 2026-12-04 — Draw decline & rematch (M2)
 
 - Draw offers can now be declined (`POST /api/games/[id]/draw-decline`). The decline is a conditional update on `draw_offered_by`, so it can't clear an offer that changed in the meantime. The offerer's client infers "declined" when its own offer disappears while the game is still `in_progress`. No separate column is needed.

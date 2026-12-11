@@ -78,6 +78,13 @@
       "when": 1796420200225,
       "tag": "0010_spotty_blizzard",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796423421899,
+      "tag": "0011_small_makkari",
+      "breakpoints": true
     }
   ]
 }

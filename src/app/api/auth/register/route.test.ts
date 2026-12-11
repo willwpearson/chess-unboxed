@@ -10,8 +10,11 @@ vi.mock('@/lib/rateLimit', () => ({
   getClientIp: vi.fn(() => 'test-ip'),
 }));
 
+vi.mock('@/lib/server/emailVerification', () => ({ sendVerificationLink: vi.fn(async () => true) }));
+
 const { POST } = await import('./route');
 const { rateLimit } = await import('@/lib/rateLimit');
+const { sendVerificationLink } = await import('@/lib/server/emailVerification');
 
 function registerRequest(body: unknown) {
   return new NextRequest('http://localhost/api/auth/register', {
@@ -73,6 +76,17 @@ describe('POST /api/auth/register', () => {
     expect(body.success).toBe(true);
     expect(body.data.user.username).toBe(validPayload.username);
     expect(body.data.user.password_hash).toBeUndefined();
+    expect(sendVerificationLink).toHaveBeenCalledWith({ id: 'new-user', email: validPayload.email });
+  });
+
+  it('still succeeds when the verification email cannot be sent', async () => {
+    vi.mocked(sendVerificationLink).mockResolvedValueOnce(false);
+    supabaseAdminMock.queueResults([
+      ok([]),
+      ok([]),
+      ok({ id: 'new-user', email: validPayload.email, username: validPayload.username, password_hash: 'hashed' }),
+    ]);
+    expect((await POST(registerRequest(validPayload))).status).toBe(200);
   });
 
   it('returns 500 when user creation fails', async () => {

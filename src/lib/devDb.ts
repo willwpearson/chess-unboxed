@@ -18,6 +18,7 @@ const tables: Record<string, Row[]> = {
   lobbies: [],
   matchmaking_queue: [],
   password_reset_tokens: [],
+  email_verification_tokens: [],
   puzzles: [],
   user_puzzle_ratings: [],
   puzzle_attempts: [],

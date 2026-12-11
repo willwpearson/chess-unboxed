@@ -54,6 +54,29 @@ describe('POST /api/matchmaking/join', () => {
     expect(res.status).toBe(403);
   });
 
+  it('rejects an unverified account trying to queue ranked', async () => {
+    supabaseAdminMock.queueResult(ok({ is_guest: false, is_verified: false }));
+    const res = await POST(joinRequest({ ...VALID_BODY, queueType: 'ranked' }, authToken()));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toMatch(/verify your email/i);
+  });
+
+  it('lets a verified account past the ranked gate', async () => {
+    supabaseAdminMock.queueResults([
+      ok({ is_guest: false, is_verified: true }),
+      ok({ id: 'active-game' }), // then stops at the active-game check
+    ]);
+    const res = await POST(joinRequest({ ...VALID_BODY, queueType: 'ranked' }, authToken()));
+    expect(res.status).toBe(409);
+  });
+
+  it('lets an unverified account queue casual', async () => {
+    supabaseAdminMock.queueResult(ok({ id: 'active-game' }));
+    const res = await POST(joinRequest(VALID_BODY, authToken()));
+    expect(res.status).toBe(409);
+    expect(supabaseAdminMock.from).not.toHaveBeenCalledWith('users');
+  });
+
   it('rejects joining while already in an active game', async () => {
     supabaseAdminMock.queueResult(ok({ id: 'active-game' }));
     const res = await POST(joinRequest(VALID_BODY, authToken()));

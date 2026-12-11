@@ -78,3 +78,36 @@ describe('sendPasswordResetEmail', () => {
     ).rejects.toThrow(/Resend API error/);
   });
 });
+
+describe('sendVerificationEmail', () => {
+  afterEach(() => {
+    process.env = { ...originalEnv };
+    vi.restoreAllMocks();
+  });
+
+  it('in dev mode, logs the verification link and never calls fetch', async () => {
+    process.env.NEXT_PUBLIC_DEV_MODE = 'true';
+    const fetchSpy = vi.spyOn(global, 'fetch');
+    const logSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    const { sendVerificationEmail } = await importEmail();
+    await sendVerificationEmail('user@example.com', 'https://app.test/verify-email?token=abc');
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('verify-email?token=abc'));
+  });
+
+  it('outside dev mode, sends a verification email containing the link', async () => {
+    process.env.NEXT_PUBLIC_DEV_MODE = 'false';
+    process.env.RESEND_API_KEY = 'test-key';
+    process.env.EMAIL_FROM = 'noreply@example.com';
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+
+    const { sendVerificationEmail } = await importEmail();
+    await sendVerificationEmail('user@example.com', 'https://app.test/verify-email?token=abc');
+
+    const payload = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+    expect(payload).toMatchObject({ to: 'user@example.com', subject: 'Verify your email', from: 'noreply@example.com' });
+    expect(payload.html).toContain('https://app.test/verify-email?token=abc');
+  });
+});

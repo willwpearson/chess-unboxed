@@ -125,4 +125,62 @@ describe('useAuth', () => {
 
     expect(resetResult).toEqual({ success: false, error: 'Invalid or expired reset link.' });
   });
+
+  it('verifyEmail posts the token and makes every mounted useAuth refetch the user', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: { user: mockUser } })) // mount A
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: { user: mockUser } })); // mount B
+
+    const a = renderHook(() => useAuth());
+    const b = renderHook(() => useAuth());
+    await waitFor(() => expect(b.result.current.isAuthenticated).toBe(true));
+    await waitFor(() => expect(a.result.current.isAuthenticated).toBe(true));
+
+    const verifiedUser = { ...mockUser, is_verified: true };
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({ success: true })) // verify
+      .mockResolvedValue(jsonResponse({ success: true, data: { user: verifiedUser } })); // refetches
+
+    let verifyResult: { success: boolean } | undefined;
+    await act(async () => {
+      verifyResult = await a.result.current.verifyEmail('tok');
+    });
+
+    expect(verifyResult).toEqual({ success: true });
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/auth/verify-email'),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ token: 'tok' }) })
+    );
+    await waitFor(() => expect(b.result.current.user?.is_verified).toBe(true));
+    await waitFor(() => expect(a.result.current.user?.is_verified).toBe(true));
+  });
+
+  it('verifyEmail surfaces the server error for a bad link', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: false, error: 'Not authenticated' }, false, 401));
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: false, error: 'This verification link is invalid or has expired.' }, false, 400));
+    let verifyResult: { success: boolean; error?: string } | undefined;
+    await act(async () => {
+      verifyResult = await result.current.verifyEmail('bad');
+    });
+    expect(verifyResult).toEqual({ success: false, error: 'This verification link is invalid or has expired.' });
+  });
+
+  it('resendVerification reports success and failure', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true, data: { user: mockUser } }));
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true, data: { alreadyVerified: false } }));
+    await act(async () => {
+      expect(await result.current.resendVerification()).toEqual({ success: true });
+    });
+
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: false, error: 'Too many requests' }, false, 429));
+    await act(async () => {
+      expect(await result.current.resendVerification()).toEqual({ success: false, error: 'Too many requests' });
+    });
+  });
 });

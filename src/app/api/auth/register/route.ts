@@ -6,6 +6,7 @@ import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import { createLogger } from '@/lib/logger';
 import { passwordSchema, PASSWORD_HASH_ROUNDS } from '@/lib/passwordPolicy';
 import { isEmailOrUsernameTaken } from '@/lib/server/userLookup';
+import { sendVerificationLink } from '@/lib/server/emailVerification';
 
 const log = createLogger('api/auth/register');
 
@@ -65,6 +66,10 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
+
+    // Best-effort: a delivery failure shouldn't fail signup, and the user can
+    // ask for a new link from the verify-email banner.
+    await sendVerificationLink({ id: user.id, email: user.email });
 
     // Remove password hash from response
     const { password_hash, ...userWithoutPassword } = user;
