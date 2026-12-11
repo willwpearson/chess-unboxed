@@ -26,7 +26,7 @@ const user = (o: Record<string, any> = {}) => ({
 describe('POST /api/auth/resend-verification', () => {
   beforeEach(() => {
     supabaseAdminMock.reset();
-    vi.mocked(getAuthUserId).mockReturnValue('user-1');
+    vi.mocked(getAuthUserId).mockResolvedValue('user-1');
     vi.mocked(rateLimit).mockReturnValue({ allowed: true } as any);
     vi.mocked(sendVerificationLink).mockReset().mockResolvedValue(true);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -41,7 +41,7 @@ describe('POST /api/auth/resend-verification', () => {
   });
 
   it('requires a session', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     expect((await POST(request())).status).toBe(401);
     expect(supabaseAdminMock.from).not.toHaveBeenCalled();
   });

@@ -21,7 +21,7 @@ describe('POST /api/lobbies', () => {
     supabaseAdminMock.reset();
     supabaseAdminMock.from.mockClear();
     // A fresh host per test keeps the per-user rate limit out of the way.
-    vi.mocked(getAuthUserId).mockReturnValue(`host-${++host}`);
+    vi.mocked(getAuthUserId).mockResolvedValue(`host-${++host}`);
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -62,7 +62,7 @@ describe('POST /api/lobbies', () => {
 
   it('validates the body and requires auth', async () => {
     expect((await POST(req({ timeControl: 'blitz' }))).status).toBe(400);
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     expect((await POST(req(blitz))).status).toBe(401);
   });
 });

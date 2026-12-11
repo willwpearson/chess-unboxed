@@ -16,9 +16,13 @@ function resolveSecret(): string {
 
 export const JWT_SECRET = resolveSecret();
 export const JWT_EXPIRES_IN = '7d';
+/** Same lifetime as the token, for the session row and the cookie. */
+export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface AuthTokenPayload {
   userId: string;
+  /** The user_sessions row this token belongs to; checked on every request. */
+  sessionId: string;
   username: string;
   email?: string;
   isGuest?: boolean;

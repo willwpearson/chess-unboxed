@@ -32,7 +32,7 @@ const account = (o: Record<string, any> = {}) =>
 describe('POST /api/users/change-email', () => {
   beforeEach(() => {
     supabaseAdminMock.reset();
-    vi.mocked(getAuthUserId).mockReturnValue('user-1');
+    vi.mocked(getAuthUserId).mockResolvedValue('user-1');
     vi.mocked(rateLimit).mockReturnValue({ allowed: true } as any);
     vi.mocked(isEmailTaken).mockReset().mockResolvedValue(false);
     vi.mocked(sendEmailChangeLink).mockReset().mockResolvedValue(true);
@@ -50,10 +50,10 @@ describe('POST /api/users/change-email', () => {
   });
 
   it('requires a session and is rate limited per account', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     expect((await POST(request(valid))).status).toBe(401);
 
-    vi.mocked(getAuthUserId).mockReturnValue('user-1');
+    vi.mocked(getAuthUserId).mockResolvedValue('user-1');
     vi.mocked(rateLimit).mockReturnValue({ allowed: false, retryAfterSeconds: 60 } as any);
     expect((await POST(request(valid))).status).toBe(429);
     expect(rateLimit).toHaveBeenCalledWith('change-email:user-1', 5, expect.any(Number));

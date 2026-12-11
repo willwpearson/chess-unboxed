@@ -53,7 +53,7 @@ function movesMatch(a: SolutionMove, b: { from: string; to: string; promotion?: 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ puzzleId: string }> }) {
   const { puzzleId } = await params;
 
-  const userId = getAuthUserId(request);
+  const userId = await getAuthUserId(request);
   if (!userId) {
     return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   }

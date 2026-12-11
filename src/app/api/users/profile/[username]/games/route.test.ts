@@ -41,7 +41,7 @@ describe('GET /api/users/profile/[username]/games', () => {
   beforeEach(() => {
     supabaseAdminMock.reset();
     supabaseAdminMock.from.mockClear();
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -98,7 +98,7 @@ describe('GET /api/users/profile/[username]/games', () => {
     expect(data).toEqual({ games: [], nextCursor: null, hidden: true });
     expect(supabaseAdminMock.from).toHaveBeenCalledTimes(1);
 
-    vi.mocked(getAuthUserId).mockReturnValue(ME);
+    vi.mocked(getAuthUserId).mockResolvedValue(ME);
     supabaseAdminMock.queueResults([owner({ profile_visibility: 'private' }), ok([]), ok([])]);
     const own = await (await GET(request(), params())).json();
     expect(own.data.hidden).toBe(false);

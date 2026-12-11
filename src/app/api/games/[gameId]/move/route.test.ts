@@ -6,6 +6,8 @@ import { signAuthToken } from '@/lib/jwt';
 
 const supabaseAdminMock = createSupabaseAdminMock();
 vi.mock('@/lib/supabase', () => ({ supabaseAdmin: supabaseAdminMock }));
+// Tokens here are real; treat their session as active.
+vi.mock('@/lib/server/sessions', () => ({ isSessionActive: vi.fn().mockResolvedValue(true) }));
 
 const applyRankedResultMock = vi.fn().mockResolvedValue(undefined);
 vi.mock('@/lib/server/applyGameResult', () => ({ applyRankedResult: applyRankedResultMock }));
@@ -60,34 +62,34 @@ describe('POST /api/games/[gameId]/move', () => {
   });
 
   it('rejects a malformed body', async () => {
-    const token = signAuthToken({ userId: WHITE_ID, username: 'white' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: WHITE_ID, username: 'white' });
     const res = await POST(postRequest({ from: 'e' }, token), params());
     expect(res.status).toBe(400);
   });
 
   it('returns 404 when the game does not exist', async () => {
-    const token = signAuthToken({ userId: WHITE_ID, username: 'white' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: WHITE_ID, username: 'white' });
     supabaseAdminMock.queueResult({ data: null, error: { message: 'not found' } });
     const res = await POST(postRequest({ from: 'e2', to: 'e4' }, token), params());
     expect(res.status).toBe(404);
   });
 
   it('rejects a user who is not a player in the game', async () => {
-    const token = signAuthToken({ userId: 'some-other-user', username: 'eve' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: 'some-other-user', username: 'eve' });
     supabaseAdminMock.queueResult(ok(freshGameRow()));
     const res = await POST(postRequest({ from: 'e2', to: 'e4' }, token), params());
     expect(res.status).toBe(403);
   });
 
   it("rejects a move attempted out of turn (not this player's turn)", async () => {
-    const token = signAuthToken({ userId: BLACK_ID, username: 'black' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: BLACK_ID, username: 'black' });
     supabaseAdminMock.queueResult(ok(freshGameRow({ turn: 'white' })));
     const res = await POST(postRequest({ from: 'e7', to: 'e5' }, token), params());
     expect(res.status).toBe(409);
   });
 
   it('rejects an illegal move server-side, regardless of client claims', async () => {
-    const token = signAuthToken({ userId: WHITE_ID, username: 'white' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: WHITE_ID, username: 'white' });
     supabaseAdminMock.queueResult(ok(freshGameRow()));
     const res = await POST(postRequest({ from: 'e2', to: 'e5' }, token), params());
     expect(res.status).toBe(400);
@@ -96,7 +98,7 @@ describe('POST /api/games/[gameId]/move', () => {
   });
 
   it('accepts a legal move, persists it, and switches turn', async () => {
-    const token = signAuthToken({ userId: WHITE_ID, username: 'white' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: WHITE_ID, username: 'white' });
     supabaseAdminMock.queueResults([ok(freshGameRow()), ok(null)]);
 
     const res = await POST(postRequest({ from: 'e2', to: 'e4' }, token), params());
@@ -118,7 +120,7 @@ describe('POST /api/games/[gameId]/move', () => {
     const entries: LogEntry[] = [];
     const restore = setLogSink((e) => entries.push(e));
     try {
-      const token = signAuthToken({ userId: WHITE_ID, username: 'white' });
+      const token = signAuthToken({ sessionId: 'test-session', userId: WHITE_ID, username: 'white' });
       const moves = [{ from: 'e2', to: 'e4' }, { from: 'e7', to: 'e5' }];
       supabaseAdminMock.queueResults([ok(freshGameRow({ moves })), fail('connection reset')]);
 
@@ -142,14 +144,14 @@ describe('POST /api/games/[gameId]/move', () => {
   });
 
   it('rejects bot games, since they are not driven through this endpoint', async () => {
-    const token = signAuthToken({ userId: WHITE_ID, username: 'white' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: WHITE_ID, username: 'white' });
     supabaseAdminMock.queueResult(ok(freshGameRow({ mode: 'bot' })));
     const res = await POST(postRequest({ from: 'e2', to: 'e4' }, token), params());
     expect(res.status).toBe(400);
   });
 
   describe('lag compensation', () => {
-    const token = () => signAuthToken({ userId: WHITE_ID, username: 'white' });
+    const token = () => signAuthToken({ sessionId: 'test-session', userId: WHITE_ID, username: 'white' });
     // White has 1s on the clock and has been thinking for `thinkMs`.
     const timedRow = (thinkMs: number) =>
       freshGameRow({

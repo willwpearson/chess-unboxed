@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createLogger } from '@/lib/logger';
 import { getClientIp, rateLimit } from '@/lib/rateLimit';
-import { getAuthUserId } from '@/lib/server/authUser';
+import { readAuthToken } from '@/lib/server/authUser';
 
 // Receives browser errors from src/lib/clientErrors.ts and writes them to the
 // server log. Unauthenticated (errors happen before login too), so the body
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     ...parsed.data,
     // Strip any query string a client may still have sent.
     path: parsed.data.path?.split('?')[0],
-    userId: getAuthUserId(request) ?? undefined,
+    userId: readAuthToken(request)?.userId,
     userAgent: request.headers.get('user-agent')?.slice(0, 300) ?? undefined,
   });
 

@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
+import { revokeUserSessions } from '@/lib/server/sessions';
 import { createLogger } from '@/lib/logger';
 import { passwordSchema, PASSWORD_HASH_ROUNDS } from '@/lib/passwordPolicy';
 import { hashAuthToken, isAuthTokenRedeemable } from '@/lib/server/authTokens';
@@ -70,11 +71,7 @@ export async function POST(request: NextRequest) {
 
     // A password reset is very often triggered by a compromised account —
     // revoke every existing session so a stolen cookie/JWT can't outlive it.
-    await supabaseAdmin
-      .from('user_sessions')
-      .update({ is_active: false })
-      .eq('user_id', user.id)
-      .eq('is_active', true);
+    await revokeUserSessions(user.id);
 
     return NextResponse.json({
       success: true,

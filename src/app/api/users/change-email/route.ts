@@ -26,7 +26,7 @@ const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
  * The account's email only changes once that link is opened.
  */
 export async function POST(request: NextRequest) {
-  const userId = getAuthUserId(request);
+  const userId = await getAuthUserId(request);
   if (!userId) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }

@@ -100,5 +100,10 @@ describe('POST /api/auth/reset-password', () => {
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(res.cookies.get('auth-token')).toBeUndefined();
+    const revoke = supabaseAdminMock.from.mock.results.at(-1)!.value;
+    expect(supabaseAdminMock.from).toHaveBeenLastCalledWith('user_sessions');
+    expect(revoke.update).toHaveBeenCalledWith({ is_active: false });
+    expect(revoke.eq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(revoke.neq).not.toHaveBeenCalled(); // every session, none kept
   });
 });

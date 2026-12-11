@@ -35,7 +35,7 @@ beforeEach(() => {
   supabaseAdminMock.reset();
   supabaseAdminMock.from.mockClear();
   applyRankedResultMock.mockClear();
-  vi.mocked(getAuthUserId).mockReturnValue('b');
+  vi.mocked(getAuthUserId).mockResolvedValue('b');
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -71,11 +71,11 @@ describe('POST /api/games/[gameId]/claim-timeout', () => {
     supabaseAdminMock.queueResult(game(5000, { status: 'completed' }));
     expect((await claim()).status).toBe(409);
 
-    vi.mocked(getAuthUserId).mockReturnValue('x');
+    vi.mocked(getAuthUserId).mockResolvedValue('x');
     supabaseAdminMock.queueResult(game(5000));
     expect((await claim()).status).toBe(403);
 
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     expect((await claim()).status).toBe(401);
   });
 

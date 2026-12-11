@@ -19,7 +19,7 @@ describe('DELETE /api/friends/[friendshipId]', () => {
   beforeEach(() => {
     supabaseAdminMock.reset();
     supabaseAdminMock.from.mockClear();
-    vi.mocked(getAuthUserId).mockReturnValue('me');
+    vi.mocked(getAuthUserId).mockResolvedValue('me');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -41,11 +41,11 @@ describe('DELETE /api/friends/[friendshipId]', () => {
   });
 
   it("works for the other side too, and hides rows you aren't in", async () => {
-    vi.mocked(getAuthUserId).mockReturnValue('bob');
+    vi.mocked(getAuthUserId).mockResolvedValue('bob');
     supabaseAdminMock.queueResults([row, ok(null), ok(null), ok(null)]);
     expect((await DELETE(req(), params())).status).toBe(200);
 
-    vi.mocked(getAuthUserId).mockReturnValue('stranger');
+    vi.mocked(getAuthUserId).mockResolvedValue('stranger');
     supabaseAdminMock.from.mockClear();
     supabaseAdminMock.queueResult(row);
     expect((await DELETE(req(), params())).status).toBe(404);
@@ -55,7 +55,7 @@ describe('DELETE /api/friends/[friendshipId]', () => {
 
   it('validates auth and the id', async () => {
     expect((await DELETE(req(), params('not-a-uuid'))).status).toBe(400);
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     expect((await DELETE(req(), params())).status).toBe(401);
     expect(supabaseAdminMock.from).not.toHaveBeenCalled();
   });

@@ -44,6 +44,24 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-11 — Enforce session revocation
+
+Done:
+- Every auth token now names its `user_sessions` row (`sessionId` in the JWT). Login and guest sign-in create the session first and fail (500, no cookie) if it can't be saved.
+- `getAuthUserId` / `getAuthSession` (`src/lib/server/authUser.ts`) are now **async** and only accept a token while its session is active, belongs to the user and hasn't expired. A failed lookup fails closed. Tokens from before this change have no session id and are refused, so everyone signs in again once.
+- `readAuthToken` checks the signature only. It's used by logout (to find the session to revoke) and `/api/client-errors` (to tag logs), never for authorization.
+- `src/lib/server/sessions.ts`: `createSession`, `isSessionActive`, `revokeSession`, `revokeUserSessions(userId, { except })`.
+- Logout revokes **this device's** session only (it used to deactivate all of the user's sessions, while never checking any of them). Change-password revokes every other session and keeps the current one. Reset-password revokes all of them. `/me` uses the shared check instead of "does this user have any active session".
+- `users/profile` and `users/preferences` had their own `jwt.verify` with hardcoded fallback secrets (`'fallback-secret-key'`, `'your-secret-key'`); both now use `getAuthUserId`.
+
+Decisions:
+- A positive session check is cached in-process for 5s (`SESSION_CHECK_CACHE_MS`) so heartbeats and chat polls don't each cost a query. Revoking through the same instance clears it at once; through another serverless instance a revoked session can keep working for up to 5s.
+- Revoking other sessions after a password change is best-effort: the password has already changed, so a failure is logged rather than reported to the user.
+
+Not done:
+- `users/delete-account` still verifies the JWT itself (with a fallback secret and the anon client). That's the separate "Harden delete-account route" story, next.
+- No "signed-in devices" list in settings; no cleanup of old inactive session rows.
+
 ### Session: 2026-12-11 — Basic lag compensation (M2)
 
 Done:

@@ -22,7 +22,7 @@ const builders = () => supabaseAdminMock.from.mock.results.map((r) => r.value);
 beforeEach(() => {
   supabaseAdminMock.reset();
   supabaseAdminMock.from.mockClear();
-  vi.mocked(getAuthUserId).mockReturnValue('w');
+  vi.mocked(getAuthUserId).mockResolvedValue('w');
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -60,14 +60,14 @@ describe('GET /api/games/[gameId]/chat', () => {
   });
 
   it('is for the two players only, and not for bot games', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue('spectator');
+    vi.mocked(getAuthUserId).mockResolvedValue('spectator');
     supabaseAdminMock.queueResult(game());
     expect((await GET(getReq(), params)).status).toBe(403);
 
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     expect((await GET(getReq(), params)).status).toBe(401);
 
-    vi.mocked(getAuthUserId).mockReturnValue('w');
+    vi.mocked(getAuthUserId).mockResolvedValue('w');
     supabaseAdminMock.queueResult(game({ black_player_id: null }));
     expect((await GET(getReq(), params)).status).toBe(409);
   });
@@ -85,7 +85,7 @@ describe('POST /api/games/[gameId]/chat', () => {
   beforeEach(() => {
     // A fresh sender per test keeps the per-user rate limit out of the way.
     currentSender = `w${++sender}`;
-    vi.mocked(getAuthUserId).mockReturnValue(currentSender);
+    vi.mocked(getAuthUserId).mockResolvedValue(currentSender);
   });
   const me = () => currentSender;
 

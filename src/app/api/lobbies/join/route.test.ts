@@ -36,7 +36,7 @@ describe('POST /api/lobbies/join', () => {
   beforeEach(() => {
     supabaseAdminMock.reset();
     supabaseAdminMock.from.mockClear();
-    vi.mocked(getAuthUserId).mockReturnValue('joiner');
+    vi.mocked(getAuthUserId).mockResolvedValue('joiner');
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 

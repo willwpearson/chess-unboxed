@@ -20,7 +20,7 @@ describe('POST /api/friends/[friendshipId]/accept', () => {
   beforeEach(() => {
     supabaseAdminMock.reset();
     supabaseAdminMock.from.mockClear();
-    vi.mocked(getAuthUserId).mockReturnValue('me');
+    vi.mocked(getAuthUserId).mockResolvedValue('me');
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -34,7 +34,7 @@ describe('POST /api/friends/[friendshipId]/accept', () => {
   });
 
   it("can't be used by the person who sent the request", async () => {
-    vi.mocked(getAuthUserId).mockReturnValue('bob');
+    vi.mocked(getAuthUserId).mockResolvedValue('bob');
     supabaseAdminMock.queueResult(pending());
     expect((await POST(req(), params())).status).toBe(404);
     expect(supabaseAdminMock.from).toHaveBeenCalledTimes(1);
@@ -53,9 +53,9 @@ describe('POST /api/friends/[friendshipId]/accept', () => {
 
   it('validates auth and the id, and reports failures', async () => {
     expect((await POST(req(), params('nope'))).status).toBe(400);
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     expect((await POST(req(), params())).status).toBe(401);
-    vi.mocked(getAuthUserId).mockReturnValue('me');
+    vi.mocked(getAuthUserId).mockResolvedValue('me');
     supabaseAdminMock.queueResults([pending(), fail('db down')]);
     expect((await POST(req(), params())).status).toBe(500);
   });

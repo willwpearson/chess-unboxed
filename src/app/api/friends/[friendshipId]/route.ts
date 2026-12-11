@@ -14,7 +14,7 @@ const log = createLogger('api/friends/[friendshipId]');
  */
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ friendshipId: string }> }) {
   const { friendshipId } = await params;
-  const userId = getAuthUserId(request);
+  const userId = await getAuthUserId(request);
   if (!userId) {
     return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   }

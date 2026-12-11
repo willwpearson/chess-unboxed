@@ -20,7 +20,7 @@ const game = (o: Record<string, any> = {}) => ({ id: 'g1', white_player_id: 'w',
 describe('POST /api/games/[gameId]/heartbeat', () => {
   beforeEach(() => {
     supabaseAdminMock.reset();
-    vi.mocked(getAuthUserId).mockReturnValue('b');
+    vi.mocked(getAuthUserId).mockResolvedValue('b');
     vi.mocked(touchLastSeen).mockReset();
     vi.mocked(recordHeartbeatAndCheckAbandonment).mockResolvedValue({ abandoned: false, game: null } as any);
   });
@@ -51,14 +51,14 @@ describe('POST /api/games/[gameId]/heartbeat', () => {
   });
 
   it('rejects non-players, unknown games and signed-out callers', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue('stranger');
+    vi.mocked(getAuthUserId).mockResolvedValue('stranger');
     supabaseAdminMock.queueResult(ok(game()));
     expect((await POST(req(), params)).status).toBe(403);
 
     supabaseAdminMock.queueResult(fail('no row'));
     expect((await POST(req(), params)).status).toBe(404);
 
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     expect((await POST(req(), params)).status).toBe(401);
     expect(touchLastSeen).not.toHaveBeenCalled();
   });
