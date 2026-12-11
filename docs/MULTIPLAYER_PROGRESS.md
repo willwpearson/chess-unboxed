@@ -44,6 +44,24 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-11 — Harden delete-account route
+
+Done:
+- `DELETE /api/users/delete-account` rewritten to current conventions: `getAuthUserId` (active session, no fallback secret), zod (`password`, `confirmText: 'DELETE'`), rate limited 5 per 15 minutes per user, `bcryptjs`, `supabaseAdmin`, no string-built filters. Guests (no password) are refused.
+- The settings dialog never sent a body, so deletion always failed with "Password is required". It now asks for the password, describes what actually happens, and isn't shown to guests.
+- Removed the now-unused native `bcrypt` and `@types/bcrypt` dependencies.
+
+Decision (2026-12-11): **anonymise, don't delete.** `games` references players with no `ON DELETE` rule, and opponents should keep their history and replays. `anonymiseAccount` (`src/lib/server/accountDeletion.ts`):
+1. Resigns every game in progress (guarded on status; ranked games get their rating update).
+2. Cancels their matchmaking searches and waiting lobbies, and declines challenges sent to them.
+3. Deletes sessions, reset/verification tokens, friendships, their chat messages, ratings and puzzle data, and their avatar files (best effort).
+4. Last, wipes the user row: email, password, profile fields cleared; username becomes `deleted_<12 hex>` (freeing the real one); display name "Deleted player"; inactive and private, so it can never sign in.
+Every step is safe to repeat, and the user row is changed last, so a failure leaves an account that can sign in and retry.
+
+Not done:
+- Opponents' game history and replays show the `deleted_…` username / "Deleted player" with no special styling.
+- Guest accounts are never cleaned up (unchanged).
+
 ### Session: 2026-12-11 — Enforce session revocation
 
 Done:
