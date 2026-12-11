@@ -28,14 +28,22 @@ export async function POST(request: NextRequest) {
 
   const result = await redeemVerificationToken(parsed.data.token);
   if (!result.ok) {
-    return result.reason === 'invalid'
-      ? NextResponse.json(INVALID_LINK, { status: 400 })
-      : NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
+    if (result.reason === 'invalid') return NextResponse.json(INVALID_LINK, { status: 400 });
+    if (result.reason === 'email-taken') {
+      return NextResponse.json(
+        { success: false, error: 'That email address is already used by another account.' },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 
   return NextResponse.json({
     success: true,
-    data: { message: 'Your email is verified.' },
+    data: {
+      purpose: result.purpose,
+      message: result.purpose === 'change_email' ? 'Your email address has been changed.' : 'Your email is verified.',
+    },
     timestamp: Date.now(),
   });
 }

@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { User, Key, Trash2, AlertTriangle } from 'lucide-react';
+import { User, Key, Trash2, AlertTriangle, Mail } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/hooks/useAuth';
 import { createLogger } from '@/lib/logger';
 import { passwordError } from '@/lib/passwordPolicy';
+import { ChangeEmailDialog } from './ChangeEmailDialog';
+import { inputClasses } from './inputClasses';
 
 const log = createLogger('components/settings/AccountSettings');
 
@@ -16,14 +18,11 @@ interface AccountSettingsProps {
   onNotification: (notification: { type: 'success' | 'error', message: string }) => void;
 }
 
-const inputClasses = (hasError?: boolean) =>
-  `w-full px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-primary transition-all bg-surface-sunken border text-fg ${
-    hasError ? 'border-accent-danger' : 'border-border-subtle'
-  }`;
-
 export function AccountSettings({ onNotification }: AccountSettingsProps) {
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
+  const [showEmailDialog, setShowEmailDialog] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -154,9 +153,15 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
               className={inputClasses()}
               readOnly
             />
-            <p className="text-xs text-fg-muted mt-1">
-              Email changes require verification
-            </p>
+            {pendingEmail ? (
+              <p className="text-xs text-fg-muted mt-1" role="status">
+                Confirmation sent to <span className="font-medium">{pendingEmail}</span>. Open the link to finish.
+              </p>
+            ) : (
+              <p className="text-xs text-fg-muted mt-1">
+                {user?.email && !user.is_verified ? 'Not verified yet' : 'Email changes require confirmation'}
+              </p>
+            )}
           </div>
 
           <div>
@@ -174,6 +179,21 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
             </p>
           </div>
         </div>
+
+        {!isGuest && (
+          <div className="mt-6 pt-6 border-t border-border-subtle">
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="font-medium text-fg">Email</h3>
+                <p className="text-sm text-fg-muted">Move your account to a different email address</p>
+              </div>
+              <Button variant="secondary" onClick={() => setShowEmailDialog(true)}>
+                <Mail size={16} className="mr-2" />
+                Change Email
+              </Button>
+            </div>
+          </div>
+        )}
 
         <div className="mt-6 pt-6 border-t border-border-subtle">
           <div className="flex justify-between items-center">
@@ -209,6 +229,16 @@ export function AccountSettings({ onNotification }: AccountSettingsProps) {
           </Button>
         </div>
       </Card>
+
+      <ChangeEmailDialog
+        isOpen={showEmailDialog}
+        currentEmail={user?.email ?? null}
+        onClose={() => setShowEmailDialog(false)}
+        onRequested={(email) => {
+          setPendingEmail(email);
+          onNotification({ type: 'success', message: `Confirmation link sent to ${email}.` });
+        }}
+      />
 
       {/* Password Change Modal */}
       {showPasswordDialog && (

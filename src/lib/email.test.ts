@@ -111,3 +111,36 @@ describe('sendVerificationEmail', () => {
     expect(payload.html).toContain('https://app.test/verify-email?token=abc');
   });
 });
+
+describe('email change messages', () => {
+  afterEach(() => {
+    process.env = { ...originalEnv };
+    vi.restoreAllMocks();
+  });
+
+  function liveSend() {
+    process.env.NEXT_PUBLIC_DEV_MODE = 'false';
+    process.env.RESEND_API_KEY = 'test-key';
+    process.env.EMAIL_FROM = 'noreply@example.com';
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+    return () => JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+  }
+
+  it('sends the confirmation link to the new address', async () => {
+    const payload = liveSend();
+    const { sendEmailChangeConfirmation } = await importEmail();
+    await sendEmailChangeConfirmation('new@example.com', 'https://app.test/verify-email?token=abc');
+    expect(payload()).toMatchObject({ to: 'new@example.com', subject: 'Confirm your new email' });
+    expect(payload().html).toContain('https://app.test/verify-email?token=abc');
+  });
+
+  it('tells the old address what it changed to, with the address HTML-escaped', async () => {
+    const payload = liveSend();
+    const { sendEmailChangedNotice } = await importEmail();
+    await sendEmailChangedNotice('old@example.com', '<b>x</b>@example.com', 'https://app.test/forgot-password');
+    expect(payload()).toMatchObject({ to: 'old@example.com', subject: 'Your email address was changed' });
+    expect(payload().html).toContain('&#60;b&#62;x&#60;/b&#62;@example.com');
+    expect(payload().html).not.toContain('<b>x</b>');
+    expect(payload().html).toContain('https://app.test/forgot-password');
+  });
+});

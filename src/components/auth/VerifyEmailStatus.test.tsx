@@ -25,4 +25,11 @@ describe('VerifyEmailStatus', () => {
     expect(screen.getByText(/invalid or has expired/i)).toBeInTheDocument();
     expect(screen.getByText(/resend email/i)).toBeInTheDocument();
   });
+
+  it('confirms an email change and links back to settings', async () => {
+    const verify = vi.fn(async () => ({ success: true, purpose: 'change_email' as const }));
+    render(<VerifyEmailStatus token="tok" verify={verify} />);
+    expect(await screen.findByText('Email changed')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /back to settings/i })).toHaveAttribute('href', '/settings');
+  });
 });

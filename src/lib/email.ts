@@ -68,6 +68,28 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
   });
 }
 
+export async function sendEmailChangeConfirmation(to: string, confirmUrl: string): Promise<void> {
+  await sendEmail({
+    to,
+    subject: 'Confirm your new email',
+    html: `<p>You asked to use this address for your Chess Unboxed account.</p><p><a href="${confirmUrl}">Click here to confirm your new email</a></p><p>This link expires in 24 hours. Your account keeps its current email until you confirm. If you didn't request this, you can safely ignore this email.</p>`,
+    purpose: 'Email change',
+    link: confirmUrl,
+  });
+}
+
+/** Sent to the old address once a change completes, so a hijack doesn't go unnoticed. */
+export async function sendEmailChangedNotice(to: string, newEmail: string, resetUrl: string): Promise<void> {
+  const escaped = newEmail.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  await sendEmail({
+    to,
+    subject: 'Your email address was changed',
+    html: `<p>The email address on your Chess Unboxed account was changed to <strong>${escaped}</strong>.</p><p>If this wasn't you, <a href="${resetUrl}">reset your password</a> right away and contact us.</p>`,
+    purpose: 'Email changed notice',
+    link: resetUrl,
+  });
+}
+
 export async function sendVerificationEmail(to: string, verifyUrl: string): Promise<void> {
   await sendEmail({
     to,
