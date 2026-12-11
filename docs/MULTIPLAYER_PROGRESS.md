@@ -44,6 +44,12 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-11 — Fix: public profile leaked email
+
+Done:
+- `GET /api/users/profile/[username]` is unauthenticated but selected and returned `email`, so anyone who knew a username could read that account's address. It now selects only public columns; a regression test asserts `email`/`password_hash` are neither selected nor returned even if the row contains them.
+- Audited the other `users` queries: every other route that returns `email` (`/me`, `/api/users/profile`, auth routes) only returns the caller's own account. `playerSummaries` selects `id, username, display_name` only.
+
 ### Session: 2026-12-11 — Profile game history & replay (M2)
 
 Done:
