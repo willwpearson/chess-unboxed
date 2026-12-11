@@ -8,7 +8,7 @@ import { sendVerificationLink } from '@/lib/server/emailVerification';
 const log = createLogger('api/auth/resend-verification');
 
 export async function POST(request: NextRequest) {
-  const userId = getAuthUserId(request);
+  const userId = await getAuthUserId(request);
   if (!userId) {
     return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   }

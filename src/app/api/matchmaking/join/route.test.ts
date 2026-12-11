@@ -5,6 +5,8 @@ import { signAuthToken } from '@/lib/jwt';
 
 const supabaseAdminMock = createSupabaseAdminMock();
 vi.mock('@/lib/supabase', () => ({ supabaseAdmin: supabaseAdminMock }));
+// Tokens here are real; treat their session as active.
+vi.mock('@/lib/server/sessions', () => ({ isSessionActive: vi.fn().mockResolvedValue(true) }));
 
 vi.mock('@/lib/rateLimit', () => ({
   rateLimit: vi.fn(() => ({ allowed: true })),
@@ -27,7 +29,7 @@ function joinRequest(body: unknown, token?: string) {
 }
 
 function authToken(userId = USER_ID) {
-  return signAuthToken({ userId, username: 'player' });
+  return signAuthToken({ sessionId: 'test-session', userId, username: 'player' });
 }
 
 describe('POST /api/matchmaking/join', () => {

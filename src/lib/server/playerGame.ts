@@ -23,7 +23,7 @@ export async function loadGameForPlayer(
   request: NextRequest,
   gameId: string
 ): Promise<{ ok: true; value: PlayerGame } | { ok: false; response: NextResponse }> {
-  const userId = getAuthUserId(request);
+  const userId = await getAuthUserId(request);
   if (!userId) {
     return { ok: false, response: NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 }) };
   }

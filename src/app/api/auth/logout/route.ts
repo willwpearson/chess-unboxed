@@ -1,29 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
-import { verifyAuthToken } from '@/lib/jwt';
+import { readAuthToken } from '@/lib/server/authUser';
+import { revokeSession } from '@/lib/server/sessions';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('api/auth/logout');
 
 export async function POST(request: NextRequest) {
   try {
-    // Get token from cookie
-    const token = request.cookies.get('auth-token')?.value;
-
-    if (token) {
+    // Sign out this device only: the session the token names. Other devices
+    // stay signed in. The cookie is cleared even if this fails.
+    const token = readAuthToken(request);
+    if (token?.sessionId) {
       try {
-        // Decode token to get user info
-        const decoded = verifyAuthToken(token);
-
-        // Deactivate user sessions
-        await supabaseAdmin
-          .from('user_sessions')
-          .update({ is_active: false })
-          .eq('user_id', decoded.userId);
-
-      } catch (jwtError) {
-        // Token is invalid, but we'll still clear the cookie
-        log.info('Invalid token during logout', { err: jwtError });
+        await revokeSession(token.sessionId, token.userId);
+      } catch (err) {
+        log.error('Failed to revoke session on logout', { err, userId: token.userId });
       }
     }
 

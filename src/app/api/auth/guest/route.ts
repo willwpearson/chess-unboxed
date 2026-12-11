@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { nanoid } from 'nanoid';
 import { signAuthToken } from '@/lib/jwt';
+import { createSession } from '@/lib/server/sessions';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import { createLogger } from '@/lib/logger';
 
@@ -66,31 +67,21 @@ export async function POST(request: NextRequest) {
     // — guests aren't eligible for ranked anyway (see
     // src/app/api/matchmaking/join/route.ts), so there's nothing to seed here.
 
-    // Generate JWT token for guest session
+    // The session comes first: the token names it, and every request checks
+    // it, so a guest can't be signed in without one.
+    let sessionId: string;
+    try {
+      sessionId = await createSession(user.id, request);
+    } catch (err) {
+      log.error('Failed to create guest session', { err, userId: user.id });
+      return NextResponse.json({ success: false, error: 'Failed to create guest user' }, { status: 500 });
+    }
     const token = signAuthToken({
       userId: user.id,
+      sessionId,
       username: user.username,
       isGuest: true,
     });
-
-    // Create session record
-    const { error: sessionError } = await supabaseAdmin
-      .from('user_sessions')
-      .insert({
-        user_id: user.id,
-        device_info: {},
-        ip_address: request.headers.get('x-forwarded-for') || 
-                   request.headers.get('x-real-ip') || 
-                   'unknown',
-        user_agent: request.headers.get('user-agent') || 'unknown',
-        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days
-        is_active: true,
-      });
-
-    if (sessionError) {
-      log.error('Failed to create guest session', { err: sessionError });
-      // Continue anyway - session tracking is not critical for guests
-    }
 
     // Create response with HTTP-only cookie
     const response = NextResponse.json({

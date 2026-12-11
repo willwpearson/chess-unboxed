@@ -1,46 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { cookies } from 'next/headers';
-import jwt from 'jsonwebtoken';
+import { getAuthUserId } from '@/lib/server/authUser';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('api/users/profile');
-
-interface JWTPayload {
-  userId: string;
-  email: string;
-  username: string;
-  iat: number;
-  exp: number;
-}
-
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key';
 
 // Avatar upload configuration
 const AVATAR_MAX_SIZE = 5 * 1024 * 1024; // 5MB
 const AVATAR_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
-// Helper function to verify JWT and get user
-async function getAuthenticatedUser(_request: NextRequest): Promise<{ userId: string; error?: string }> {
-  try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('auth-token')?.value;
-
-    if (!token) {
-      return { userId: '', error: 'No authentication token found' };
-    }
-
-    const decoded = jwt.verify(token, JWT_SECRET) as JWTPayload;
-    
-    if (!decoded.userId) {
-      return { userId: '', error: 'Invalid token payload' };
-    }
-
-    return { userId: decoded.userId };
-  } catch (error) {
-    log.error('JWT verification error', { err: error });
-    return { userId: '', error: 'Invalid or expired token' };
-  }
+// Authenticated user for this request (an active session), or an error.
+async function getAuthenticatedUser(request: NextRequest): Promise<{ userId: string; error?: string }> {
+  const userId = await getAuthUserId(request);
+  return userId ? { userId } : { userId: '', error: 'Invalid or expired session' };
 }
 
 // Helper function to validate profile data

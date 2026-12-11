@@ -5,6 +5,8 @@ import { signAuthToken } from '@/lib/jwt';
 
 const supabaseAdminMock = createSupabaseAdminMock();
 vi.mock('@/lib/supabase', () => ({ supabaseAdmin: supabaseAdminMock }));
+// Tokens here are real; treat their session as active.
+vi.mock('@/lib/server/sessions', () => ({ isSessionActive: vi.fn().mockResolvedValue(true) }));
 
 const { GET } = await import('./route');
 
@@ -31,7 +33,7 @@ describe('GET /api/puzzles/next', () => {
   });
 
   it('picks the closest-rated unseen puzzle', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResults([
       ok({ rating: 1400 }), // user_puzzle_ratings select
       ok([{ puzzle_id: 'seen-1' }]), // attempted puzzle ids
@@ -47,7 +49,7 @@ describe('GET /api/puzzles/next', () => {
   });
 
   it('defaults to rating 1200 when the user has no puzzle rating yet', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResults([
       { data: null, error: { message: 'not found' } },
       ok([]),
@@ -60,7 +62,7 @@ describe('GET /api/puzzles/next', () => {
   });
 
   it('returns 404 when every active puzzle has already been attempted', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResults([
       ok({ rating: 1200 }),
       ok([{ puzzle_id: 'a' }]),

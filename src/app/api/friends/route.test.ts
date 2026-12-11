@@ -41,14 +41,14 @@ const postReq = (body: unknown) =>
 beforeEach(() => {
   supabaseAdminMock.reset();
   supabaseAdminMock.from.mockClear();
-  vi.mocked(getAuthUserId).mockReturnValue(ME);
+  vi.mocked(getAuthUserId).mockResolvedValue(ME);
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('GET /api/friends', () => {
   it('requires a signed-in user', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     expect((await GET(getReq())).status).toBe(401);
   });
 
@@ -134,9 +134,9 @@ describe('POST /api/friends', () => {
   });
 
   it('rejects guests, unknown players and yourself', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     expect((await POST(postReq({ username: 'bob' }))).status).toBe(401);
-    vi.mocked(getAuthUserId).mockReturnValue(ME);
+    vi.mocked(getAuthUserId).mockResolvedValue(ME);
 
     supabaseAdminMock.queueResult(ok({ id: ME, is_guest: true }));
     expect((await POST(postReq({ username: 'bob' }))).status).toBe(403);

@@ -5,6 +5,8 @@ import { signAuthToken } from '@/lib/jwt';
 
 const supabaseAdminMock = createSupabaseAdminMock();
 vi.mock('@/lib/supabase', () => ({ supabaseAdmin: supabaseAdminMock }));
+// Tokens here are real; treat their session as active.
+vi.mock('@/lib/server/sessions', () => ({ isSessionActive: vi.fn().mockResolvedValue(true) }));
 
 const applyPuzzleResultMock = vi.fn().mockResolvedValue(14);
 vi.mock('@/lib/server/applyPuzzleResult', () => ({ applyPuzzleResult: applyPuzzleResultMock }));
@@ -54,27 +56,27 @@ describe('POST /api/puzzles/[puzzleId]/attempt', () => {
   });
 
   it('rejects a malformed body', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     const res = await POST(postRequest({ moveIndex: 0, from: 'b' }, token), params());
     expect(res.status).toBe(400);
   });
 
   it('returns 404 when the puzzle does not exist', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResult({ data: null, error: { message: 'not found' } });
     const res = await POST(postRequest({ moveIndex: 0, from: 'b1', to: 'b8' }, token), params());
     expect(res.status).toBe(404);
   });
 
   it('returns 404 for an inactive puzzle', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResult(ok(puzzleRow({ active: false })));
     const res = await POST(postRequest({ moveIndex: 0, from: 'b1', to: 'b8' }, token), params());
     expect(res.status).toBe(404);
   });
 
   it('returns the stored result without recomputing rating on a resubmit', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResults([
       ok(puzzleRow()),
       ok({ solved: true, rating_change: 14 }), // existing attempt row
@@ -89,7 +91,7 @@ describe('POST /api/puzzles/[puzzleId]/attempt', () => {
   });
 
   it('rejects a legal-but-wrong move and applies a losing rating result', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     applyPuzzleResultMock.mockResolvedValueOnce(-9);
     supabaseAdminMock.queueResults([
       ok(puzzleRow()),
@@ -108,7 +110,7 @@ describe('POST /api/puzzles/[puzzleId]/attempt', () => {
   });
 
   it('rejects an illegal move', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResults([
       ok(puzzleRow()),
       { data: null, error: { message: 'not found' } },
@@ -122,7 +124,7 @@ describe('POST /api/puzzles/[puzzleId]/attempt', () => {
   });
 
   it('accepts the correct final move, solves the puzzle, and applies a winning rating result', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResults([
       ok(puzzleRow()),
       { data: null, error: { message: 'not found' } },
@@ -146,7 +148,7 @@ describe('POST /api/puzzles/[puzzleId]/attempt', () => {
   });
 
   it('rejects a moveIndex out of range for the puzzle', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResult(ok(puzzleRow()));
     const res = await POST(postRequest({ moveIndex: 5, from: 'b1', to: 'b8' }, token), params());
     expect(res.status).toBe(400);
@@ -156,7 +158,7 @@ describe('POST /api/puzzles/[puzzleId]/attempt', () => {
     // A real 2-ply position isn't needed here — only that both moves are
     // chess-legal in sequence, to exercise the route's non-final-move branch
     // (finalize-on-mate is already covered above).
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResults([
       ok(
         puzzleRow({

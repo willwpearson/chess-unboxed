@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { signAuthToken } from '@/lib/jwt';
+import { signAuthToken, SESSION_TTL_MS } from '@/lib/jwt';
+import { createSession } from '@/lib/server/sessions';
 import { rateLimit, getClientIp } from '@/lib/rateLimit';
 import { createLogger } from '@/lib/logger';
 import { findUserByLoginIdentifier } from '@/lib/server/userLookup';
@@ -63,32 +64,17 @@ export async function POST(request: NextRequest) {
       .update({ last_seen: new Date().toISOString() })
       .eq('id', user.id);
 
-    // Generate JWT token
+    // The session comes first: the token names it, and every request checks it.
+    const sessionId = await createSession(user.id, request);
     const token = signAuthToken({
       userId: user.id,
+      sessionId,
       username: user.username,
       email: user.email,
     });
 
     // Remove sensitive data from response
     const { password_hash, ...userWithoutPassword } = user;
-
-    // Create session record
-    const userAgent = request.headers.get('user-agent') || '';
-    const forwardedFor = request.headers.get('x-forwarded-for');
-    const realIp = request.headers.get('x-real-ip');
-    const ipAddress = forwardedFor?.split(',')[0] || realIp || '127.0.0.1';
-
-    await supabaseAdmin
-      .from('user_sessions')
-      .insert({
-        user_id: user.id,
-        device_info: { userAgent },
-        ip_address: ipAddress,
-        user_agent: userAgent,
-        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days
-        is_active: true,
-      });
 
     const response = NextResponse.json({
       success: true,
@@ -104,7 +90,7 @@ export async function POST(request: NextRequest) {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60, // 7 days
+      maxAge: SESSION_TTL_MS / 1000,
       path: '/',
     });
 

@@ -14,9 +14,10 @@ describe('jwt', () => {
 
   it('round-trips a signed token', async () => {
     const { signAuthToken, verifyAuthToken } = await import('./jwt');
-    const token = signAuthToken({ userId: 'u1', username: 'alice', email: 'a@example.com' });
+    const token = signAuthToken({ userId: 'u1', sessionId: 's1', username: 'alice', email: 'a@example.com' });
     const payload = verifyAuthToken(token);
     expect(payload.userId).toBe('u1');
+    expect(payload.sessionId).toBe('s1');
     expect(payload.username).toBe('alice');
     expect(payload.email).toBe('a@example.com');
   });
@@ -28,7 +29,7 @@ describe('jwt', () => {
 
   it('throws when a token is verified against a different secret', async () => {
     const { signAuthToken } = await import('./jwt');
-    const token = signAuthToken({ userId: 'u1', username: 'alice' });
+    const token = signAuthToken({ userId: 'u1', sessionId: 's1', username: 'alice' });
 
     vi.resetModules();
     process.env = { ...ORIGINAL_ENV, JWT_SECRET: 'a-completely-different-secret' };

@@ -6,6 +6,8 @@ import { signAuthToken } from '@/lib/jwt';
 
 const supabaseAdminMock = createSupabaseAdminMock();
 vi.mock('@/lib/supabase', () => ({ supabaseAdmin: supabaseAdminMock }));
+// Tokens here are real; treat their session as active.
+vi.mock('@/lib/server/sessions', () => ({ isSessionActive: vi.fn().mockResolvedValue(true) }));
 
 const { GET } = await import('./route');
 
@@ -32,7 +34,7 @@ describe('GET /api/puzzles/daily', () => {
   });
 
   it('returns the same puzzle deterministically and the caller\'s attempt status', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     const pool = [puzzle('a'), puzzle('b'), puzzle('c')];
     supabaseAdminMock.queueResults([ok(pool), ok({ solved: true })]);
 
@@ -46,7 +48,7 @@ describe('GET /api/puzzles/daily', () => {
   });
 
   it('reports attempted: false when the caller has no attempt yet', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResults([
       ok([puzzle('a')]),
       { data: null, error: { message: 'not found' } },
@@ -59,7 +61,7 @@ describe('GET /api/puzzles/daily', () => {
   });
 
   it('returns 404 when there are no active puzzles', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResult(ok([]));
 
     const res = await GET(getRequest(token));

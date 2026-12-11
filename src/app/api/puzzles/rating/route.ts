@@ -8,7 +8,7 @@ import { getOrCreatePuzzleRating } from '@/lib/server/applyPuzzleResult';
 // can read the user's actual user_puzzle_ratings row.
 
 export async function GET(request: NextRequest) {
-  const userId = getAuthUserId(request);
+  const userId = await getAuthUserId(request);
   if (!userId) {
     return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   }

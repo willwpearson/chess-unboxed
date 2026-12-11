@@ -13,7 +13,7 @@ const log = createLogger('api/lobbies/[lobbyId]');
 export async function GET(request: NextRequest, { params }: { params: Promise<{ lobbyId: string }> }) {
   const { lobbyId } = await params;
 
-  const userId = getAuthUserId(request);
+  const userId = await getAuthUserId(request);
   if (!userId) {
     return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   }

@@ -10,7 +10,7 @@ const log = createLogger('api/friends/[friendshipId]/accept');
 /** POST /api/friends/[friendshipId]/accept: accept a request sent to you. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ friendshipId: string }> }) {
   const { friendshipId } = await params;
-  const userId = getAuthUserId(request);
+  const userId = await getAuthUserId(request);
   if (!userId) {
     return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   }

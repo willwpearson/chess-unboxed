@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { createSupabaseAdminMock, ok } from '@/lib/supabase.test-utils';
+import { createSupabaseAdminMock, ok, fail } from '@/lib/supabase.test-utils';
+import { verifyAuthToken } from '@/lib/jwt';
 
 const supabaseAdminMock = createSupabaseAdminMock();
 vi.mock('@/lib/supabase', () => ({ supabaseAdmin: supabaseAdminMock }));
@@ -77,7 +78,7 @@ describe('POST /api/auth/login', () => {
     supabaseAdminMock.queueResults([
       ok([await userRow()]), // user lookup (email match)
       ok(null), // last_seen update
-      ok(null), // session insert
+      ok({ id: 'sess-1' }), // session insert
     ]);
 
     const res = await POST(loginRequest({ identifier: 'alice', password: 'correct-password' }));
@@ -88,6 +89,15 @@ describe('POST /api/auth/login', () => {
     expect(body.data.user.password_hash).toBeUndefined();
     expect(typeof body.data.token).toBe('string');
     expect(res.cookies.get('auth-token')?.value).toBe(body.data.token);
+    // The token names the session it was issued with.
+    expect(verifyAuthToken(body.data.token).sessionId).toBe('sess-1');
+  });
+
+  it('fails rather than issuing a token when the session cannot be saved', async () => {
+    supabaseAdminMock.queueResults([ok([await userRow()]), ok(null), fail('db down')]);
+    const res = await POST(loginRequest({ identifier: 'alice', password: 'correct-password' }));
+    expect(res.status).toBe(500);
+    expect(res.cookies.get('auth-token')).toBeUndefined();
   });
 
   it('falls back to a username match when no email matches', async () => {
@@ -95,7 +105,7 @@ describe('POST /api/auth/login', () => {
       ok([]), // email lookup
       ok([await userRow()]), // username lookup
       ok(null), // last_seen update
-      ok(null), // session insert
+      ok({ id: 'sess-1' }), // session insert
     ]);
     const res = await POST(loginRequest({ identifier: 'alice', password: 'correct-password' }));
     expect(res.status).toBe(200);

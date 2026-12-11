@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { setLogSink, type LogEntry } from '@/lib/logger';
 
-vi.mock('@/lib/server/authUser', () => ({ getAuthUserId: vi.fn(() => null) }));
+vi.mock('@/lib/server/authUser', () => ({ readAuthToken: vi.fn(() => null) }));
 
 const { POST } = await import('./route');
-const { getAuthUserId } = await import('@/lib/server/authUser');
+const { readAuthToken } = await import('@/lib/server/authUser');
 
 let ipCounter = 0;
 function request(body: unknown, { ip = `10.0.0.${++ipCounter}`, raw = false } = {}) {
@@ -26,13 +26,14 @@ describe('POST /api/client-errors', () => {
   beforeEach(() => {
     entries = [];
     restore = setLogSink((e) => entries.push(e));
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(readAuthToken).mockReturnValue(null);
   });
 
   afterEach(() => restore());
 
   it('logs a valid report and returns 204', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue('user-1');
+    // Only tags the log, so a signature check is enough (no session lookup).
+    vi.mocked(readAuthToken).mockReturnValue({ userId: 'user-1', sessionId: 's1', username: 'u' });
     const res = await POST(request(valid));
     expect(res.status).toBe(204);
     expect(entries).toHaveLength(1);

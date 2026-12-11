@@ -20,7 +20,7 @@ function utcDateString(date: Date): string {
 }
 
 export async function GET(request: NextRequest) {
-  const userId = getAuthUserId(request);
+  const userId = await getAuthUserId(request);
   if (!userId) {
     return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   }

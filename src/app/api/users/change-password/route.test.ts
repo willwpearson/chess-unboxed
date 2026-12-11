@@ -12,12 +12,12 @@ vi.mock('@/lib/rateLimit', () => ({
 }));
 
 vi.mock('@/lib/server/authUser', () => ({
-  getAuthUserId: vi.fn(() => 'user-1'),
+  getAuthSession: vi.fn(),
 }));
 
 const { POST } = await import('./route');
 const { rateLimit } = await import('@/lib/rateLimit');
-const { getAuthUserId } = await import('@/lib/server/authUser');
+const { getAuthSession } = await import('@/lib/server/authUser');
 
 // Low cost so the suite stays fast; the route's own cost is asserted below.
 const CURRENT_HASH = await bcrypt.hash('oldpassword', 4);
@@ -40,12 +40,12 @@ describe('POST /api/users/change-password', () => {
   beforeEach(() => {
     supabaseAdminMock.reset();
     vi.mocked(rateLimit).mockReturnValue({ allowed: true });
-    vi.mocked(getAuthUserId).mockReturnValue('user-1');
+    vi.mocked(getAuthSession).mockResolvedValue({ userId: 'user-1', sessionId: 'this-session' });
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   it('returns 401 without a valid session', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthSession).mockResolvedValue(null);
     const res = await POST(changePasswordRequest(validBody));
     expect(res.status).toBe(401);
   });
@@ -109,7 +109,7 @@ describe('POST /api/users/change-password', () => {
   });
 
   it('stores a bcryptjs cost-12 hash of the new password on success', async () => {
-    supabaseAdminMock.queueResults([ok(userRow()), ok(null)]);
+    supabaseAdminMock.queueResults([ok(userRow()), ok(null), ok(null)]);
     const res = await POST(changePasswordRequest(validBody));
     expect(res.status).toBe(200);
     expect((await res.json()).success).toBe(true);
@@ -118,6 +118,30 @@ describe('POST /api/users/change-password', () => {
     const { password_hash } = updateBuilder.update.mock.calls[0][0];
     expect(bcrypt.getRounds(password_hash)).toBe(12);
     expect(await bcrypt.compare('newpassword', password_hash)).toBe(true);
+  });
+
+  it('signs out every other session and keeps this one', async () => {
+    supabaseAdminMock.from.mockClear();
+    supabaseAdminMock.queueResults([ok(userRow()), ok(null), ok(null)]);
+    expect((await POST(changePasswordRequest(validBody))).status).toBe(200);
+
+    expect(supabaseAdminMock.from).toHaveBeenNthCalledWith(3, 'user_sessions');
+    const revoke = supabaseAdminMock.from.mock.results[2].value;
+    expect(revoke.update).toHaveBeenCalledWith({ is_active: false });
+    expect(revoke.eq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(revoke.neq).toHaveBeenCalledWith('id', 'this-session');
+  });
+
+  it('still reports success if revoking other sessions fails (the password has changed)', async () => {
+    supabaseAdminMock.queueResults([ok(userRow()), ok(null), fail('db down')]);
+    expect((await POST(changePasswordRequest(validBody))).status).toBe(200);
+  });
+
+  it('does not touch sessions when the password is wrong', async () => {
+    supabaseAdminMock.from.mockClear();
+    supabaseAdminMock.queueResult(ok(userRow()));
+    await POST(changePasswordRequest({ ...validBody, currentPassword: 'wrong' }));
+    expect(supabaseAdminMock.from).not.toHaveBeenCalledWith('user_sessions');
   });
 
   it('returns 500 when the update fails', async () => {

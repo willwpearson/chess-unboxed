@@ -22,7 +22,7 @@ describe('POST /api/lobbies/[lobbyId]/cancel', () => {
   });
 
   it('lets the host cancel', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue('host');
+    vi.mocked(getAuthUserId).mockResolvedValue('host');
     supabaseAdminMock.queueResults([lobby(), ok(null)]);
     expect((await POST(req(), params)).status).toBe(200);
     expect(update().update).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' }));
@@ -30,20 +30,20 @@ describe('POST /api/lobbies/[lobbyId]/cancel', () => {
   });
 
   it('lets the challenged friend decline', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue('friend');
+    vi.mocked(getAuthUserId).mockResolvedValue('friend');
     supabaseAdminMock.queueResults([lobby(), ok(null)]);
     expect((await POST(req(), params)).status).toBe(200);
     expect(update().update).toHaveBeenCalledWith(expect.objectContaining({ status: 'declined' }));
   });
 
   it('refuses anyone else, and lobbies that are no longer waiting', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue('stranger');
+    vi.mocked(getAuthUserId).mockResolvedValue('stranger');
     supabaseAdminMock.queueResult(lobby());
     expect((await POST(req(), params)).status).toBe(403);
     supabaseAdminMock.queueResult(lobby({ invited_user_id: null }));
     expect((await POST(req(), params)).status).toBe(403);
 
-    vi.mocked(getAuthUserId).mockReturnValue('host');
+    vi.mocked(getAuthUserId).mockResolvedValue('host');
     supabaseAdminMock.queueResult(lobby({ status: 'active' }));
     expect((await POST(req(), params)).status).toBe(409);
 

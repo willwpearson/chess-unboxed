@@ -1,27 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import jwt from 'jsonwebtoken';
+import { getAuthUserId } from '@/lib/server/authUser';
 import { UserPreferences } from '@/types/game';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('api/users/preferences');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
-
-// Helper function to verify JWT token
+// Throws (caught below as a 401) unless the request has an active session.
 async function verifyToken(request: NextRequest) {
-  try {
-    const token = request.cookies.get('auth-token')?.value;
-    
-    if (!token) {
-      throw new Error('No token provided');
-    }
-
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    return decoded.userId;
-  } catch {
-    throw new Error('Invalid token');
-  }
+  const userId = await getAuthUserId(request);
+  if (!userId) throw new Error('Invalid token');
+  return userId;
 }
 
 /**

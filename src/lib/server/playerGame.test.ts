@@ -15,11 +15,11 @@ const game = { id: 'game-1', white_player_id: 'white-id', black_player_id: 'blac
 describe('loadGameForPlayer', () => {
   beforeEach(() => {
     supabaseAdminMock.reset();
-    vi.mocked(getAuthUserId).mockReturnValue('white-id');
+    vi.mocked(getAuthUserId).mockResolvedValue('white-id');
   });
 
   it('returns 401 without a session, before querying', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue(null);
+    vi.mocked(getAuthUserId).mockResolvedValue(null);
     const result = await loadGameForPlayer(request, 'game-1');
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.response.status).toBe(401);
@@ -34,7 +34,7 @@ describe('loadGameForPlayer', () => {
   });
 
   it('returns 403 for someone who is not playing', async () => {
-    vi.mocked(getAuthUserId).mockReturnValue('spectator-id');
+    vi.mocked(getAuthUserId).mockResolvedValue('spectator-id');
     supabaseAdminMock.queueResult(ok(game));
     const result = await loadGameForPlayer(request, 'game-1');
     if (!result.ok) expect(result.response.status).toBe(403);
@@ -46,7 +46,7 @@ describe('loadGameForPlayer', () => {
     const asWhite = await loadGameForPlayer(request, 'game-1');
     expect(asWhite.ok && asWhite.value).toMatchObject({ myColor: 'white', userId: 'white-id', opponentId: 'black-id' });
 
-    vi.mocked(getAuthUserId).mockReturnValue('black-id');
+    vi.mocked(getAuthUserId).mockResolvedValue('black-id');
     supabaseAdminMock.queueResult(ok(game));
     const asBlack = await loadGameForPlayer(request, 'game-1');
     expect(asBlack.ok && asBlack.value).toMatchObject({ myColor: 'black', opponentId: 'white-id' });

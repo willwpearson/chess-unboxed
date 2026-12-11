@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { getAuthUserId } from '@/lib/server/authUser';
+import { getAuthSession } from '@/lib/server/authUser';
+import { revokeUserSessions } from '@/lib/server/sessions';
 import { rateLimit } from '@/lib/rateLimit';
 import { passwordSchema, PASSWORD_HASH_ROUNDS } from '@/lib/passwordPolicy';
 import { createLogger } from '@/lib/logger';
@@ -29,10 +30,11 @@ const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
  * Change the signed-in user's password after re-checking the current one.
  */
 export async function POST(request: NextRequest) {
-  const userId = getAuthUserId(request);
-  if (!userId) {
+  const session = await getAuthSession(request);
+  if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
+  const { userId, sessionId } = session;
 
   try {
     const { allowed, retryAfterSeconds } = rateLimit(
@@ -87,6 +89,14 @@ export async function POST(request: NextRequest) {
         { success: false, error: 'Failed to update password' },
         { status: 500 }
       );
+    }
+
+    // Sign out every other device; this one stays signed in. The password
+    // has already changed, so a failure here is logged rather than undone.
+    try {
+      await revokeUserSessions(userId, { except: sessionId });
+    } catch (err) {
+      log.error('Failed to revoke other sessions after password change', { err, userId });
     }
 
     return NextResponse.json({

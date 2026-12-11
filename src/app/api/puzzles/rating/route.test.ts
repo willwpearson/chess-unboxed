@@ -6,6 +6,8 @@ import { signAuthToken } from '@/lib/jwt';
 
 const supabaseAdminMock = createSupabaseAdminMock();
 vi.mock('@/lib/supabase', () => ({ supabaseAdmin: supabaseAdminMock }));
+// Tokens here are real; treat their session as active.
+vi.mock('@/lib/server/sessions', () => ({ isSessionActive: vi.fn().mockResolvedValue(true) }));
 
 const { GET } = await import('./route');
 
@@ -40,7 +42,7 @@ describe('GET /api/puzzles/rating', () => {
   });
 
   it('returns the caller\'s existing puzzle rating', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResult(ok(ratingRow()));
 
     const res = await GET(getRequest(token));
@@ -56,7 +58,7 @@ describe('GET /api/puzzles/rating', () => {
   });
 
   it('creates and returns a fresh rating row on first call', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     const created = ratingRow({ rating: 1200, peak_rating: 1200, puzzles_attempted: 0, puzzles_solved: 0 });
     supabaseAdminMock.queueResults([
       { data: null, error: { message: 'not found' } }, // select -> not found
@@ -76,7 +78,7 @@ describe('GET /api/puzzles/rating', () => {
   });
 
   it('returns 500 if the rating row cannot be loaded or created', async () => {
-    const token = signAuthToken({ userId: USER_ID, username: 'u' });
+    const token = signAuthToken({ sessionId: 'test-session', userId: USER_ID, username: 'u' });
     supabaseAdminMock.queueResults([
       { data: null, error: { message: 'db down' } },
       { data: null, error: { message: 'db down' } },

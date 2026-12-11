@@ -63,7 +63,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ use
       return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 });
     }
 
-    if (user.profile_visibility === 'private' && getAuthUserId(request) !== user.id) {
+    if (user.profile_visibility === 'private' && (await getAuthUserId(request)) !== user.id) {
       return NextResponse.json({ success: true, data: { games: [], nextCursor: null, hidden: true } });
     }
 
