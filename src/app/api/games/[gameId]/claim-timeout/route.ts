@@ -5,6 +5,8 @@ import { applyRankedResult } from '@/lib/server/applyGameResult';
 import type { PieceColor } from '@/types/game';
 import { createLogger } from '@/lib/logger';
 import { gameLogContext } from '@/lib/server/gameLogContext';
+import { readClock } from '@/lib/server/gameClock';
+import { LAG_CREDIT_CAP_MS } from '@/lib/lagCompensation';
 
 const log = createLogger('api/games/[gameId]/claim-timeout');
 
@@ -12,7 +14,9 @@ const log = createLogger('api/games/[gameId]/claim-timeout');
 // cosmetic ticking) that the opponent's clock has hit zero. The claim is
 // only honored if the server's own elapsed-time computation from
 // `last_move_at` agrees — a client can't force a timeout that hasn't
-// actually happened.
+// actually happened. It also waits out the most lag credit the mover could
+// still be given (LAG_CREDIT_CAP_MS), so a move already on its way that the
+// move route would accept can't lose to a claim that arrives first.
 export async function POST(request: NextRequest, { params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;
 
@@ -39,18 +43,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: false, error: 'Game is not in progress' }, { status: 409 });
   }
 
-  if (game.initial_time_sec == null || game.increment_sec == null) {
+  const now = Date.now();
+  const toMove: PieceColor = (game.turn as PieceColor) || 'white';
+  const clock = readClock(game, toMove, now);
+  if (!clock) {
     return NextResponse.json({ success: false, error: 'This game has no time control' }, { status: 400 });
   }
 
-  const now = Date.now();
-  const lastMoveAt = game.last_move_at ? new Date(game.last_move_at).getTime() : new Date(game.created_at).getTime();
-  const elapsed = now - lastMoveAt;
-  const toMove: PieceColor = (game.turn as PieceColor) || 'white';
-  const storedRemaining = toMove === 'white' ? game.white_time_ms : game.black_time_ms;
-  const remainingMs = (storedRemaining ?? game.initial_time_sec * 1000) - elapsed;
-
-  if (remainingMs > 0) {
+  if (clock.remainingMs + LAG_CREDIT_CAP_MS > 0) {
     return NextResponse.json({ success: false, error: 'Opponent has not timed out' }, { status: 409 });
   }
 

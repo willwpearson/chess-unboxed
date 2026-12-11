@@ -7,6 +7,8 @@ import { applyRankedResult } from '@/lib/server/applyGameResult';
 import type { PieceColor } from '@/types/game';
 import { createLogger } from '@/lib/logger';
 import { gameLogContext } from '@/lib/server/gameLogContext';
+import { readClock } from '@/lib/server/gameClock';
+import { lagCreditMs } from '@/lib/lagCompensation';
 
 const log = createLogger('api/games/[gameId]/move');
 
@@ -14,6 +16,9 @@ const moveSchema = z.object({
   from: z.string().min(2).max(3),
   to: z.string().min(2).max(3),
   promotion: z.enum(['queen', 'rook', 'bishop', 'knight']).optional(),
+  // The client's measured round-trip time, for lag compensation. Untrusted:
+  // lagCreditMs caps what it can be worth.
+  rttMs: z.number().int().nonnegative().max(60_000).optional(),
 });
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ gameId: string }> }) {
@@ -72,18 +77,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   // Server-authoritative clock check: has the mover already run out of time
-  // since the last move, regardless of what they claim?
-  const initialTimeSec: number | null = game.initial_time_sec ?? null;
+  // since the last move, after crediting back their (capped) network lag?
   const incrementSec: number | null = game.increment_sec ?? null;
-  const hasClock = initialTimeSec != null && incrementSec != null;
   const now = Date.now();
+  const clock = readClock(game, myColor, now);
   let remainingMs: number | null = null;
 
-  if (hasClock && initialTimeSec != null) {
-    const lastMoveAt = game.last_move_at ? new Date(game.last_move_at).getTime() : new Date(game.created_at).getTime();
-    const elapsed = now - lastMoveAt;
-    const storedRemaining = myColor === 'white' ? game.white_time_ms : game.black_time_ms;
-    remainingMs = (storedRemaining ?? initialTimeSec * 1000) - elapsed;
+  if (clock) {
+    remainingMs = clock.remainingMs + lagCreditMs(body.rttMs, clock.elapsedMs);
 
     if (remainingMs <= 0) {
       const winnerId = myColor === 'white' ? game.black_player_id : game.white_player_id;
@@ -130,7 +131,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     [`${myColor}_last_seen_at`]: new Date(now).toISOString(),
   };
 
-  if (hasClock && remainingMs != null && incrementSec != null) {
+  if (remainingMs != null && incrementSec != null) {
     const newRemaining = remainingMs + incrementSec * 1000;
     if (myColor === 'white') {
       update.white_time_ms = newRemaining;
