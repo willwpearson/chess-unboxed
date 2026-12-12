@@ -44,6 +44,20 @@ Add the multiplayer framework: secure signup/login (already existed, hardened he
 
 ## Session Log
 
+### Session: 2026-12-11 — Flag a connected player who runs out of time (M2 bug)
+
+Bug: nothing called `POST /api/games/[gameId]/claim-timeout`. A flag was only noticed when the flagged player tried to move, or by abandonment after 75s without a heartbeat, so a player who stayed on the page with their clock at zero never lost. The online game page also showed no clock at all.
+
+Done:
+- The store keeps the row's clock fields (`clock`, from the fetched row, every Realtime update and the move response, which now returns the new clock) and an estimate of server time (`ServerClockOffset`: the heartbeat's `timestamp`, keeping the shortest round trip).
+- `useGameClock` ticks both clocks for `GameInfo` and, once the side to move is `LAG_CREDIT_CAP_MS + FLAG_CLAIM_MARGIN_MS` (500 + 250ms) past zero, calls the store's `claimTimeout`, repeating every 2s until the game ends or the clock re-syncs. Either player's client claims; the server decides. A claim is sent one at a time, and the game is re-read after every answer, so a refusal re-syncs the clock and a success ends the game without Realtime.
+- A move refused with 409 (e.g. "Your time has expired") re-reads the game, so the flagged player sees the result too.
+- Opening a game that already ended by resignation, timeout or abandonment now shows it finished (replaying the moves alone left it "active").
+
+Decision (2026-12-11): **infer a timeout instead of adding an end-reason column.** A game that ends with no final move, while the loser was to move and their clock at `ended_at` is within `LAG_CREDIT_CAP_MS` of zero or below, shows as a timeout (`endedOnTime`); otherwise a resignation. A resignation in the last half second would show as a timeout, which is acceptable.
+
+Not done: tenths of a second under 10s, and a low-time sound.
+
 ### Session: 2026-12-11 — Harden delete-account route
 
 Done:
@@ -87,7 +101,7 @@ Done:
 - The client (`gameStore`) times every heartbeat and move request, sends one heartbeat as soon as it joins a game so the first move has a sample, and sends `rttMs` with each move.
 - `POST /api/games/[gameId]/move` credits `lagCreditMs(rttMs, elapsed)` before the flag check, so a move made in time but slowed by the network is accepted, and the credit carries into the stored clock.
 - `POST /api/games/[gameId]/claim-timeout` only awards a flag once the clock is below `-LAG_CREDIT_CAP_MS`, so a claim can't beat a move the move route would still accept.
-- Both routes read the clock through `readClock` (`src/lib/server/gameClock.ts`) instead of two copies of the same arithmetic.
+- Both routes read the clock through `readClock` (`src/lib/gameClock.ts`, moved from `src/lib/server/` so the client shares it) instead of two copies of the same arithmetic.
 
 Decisions:
 - **Capped, client-reported RTT** (decided 2026-12-04), not per-player lag tracking. The client's number is untrusted; the cap is the whole defence. A client that always reports 500ms gains at most 0.5s a move, and since the credit never exceeds the move's elapsed time, no clock ever goes up beyond its increment.

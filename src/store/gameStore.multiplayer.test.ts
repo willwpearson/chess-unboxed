@@ -20,7 +20,7 @@ const GAME_ID = 'game-1';
 const WHITE_ID = 'white-user';
 const BLACK_ID = 'black-user';
 
-function gameRow(overrides: Record<string, any> = {}) {
+function gameRow(overrides: Record<string, any> = {}): Record<string, any> {
   return {
     id: GAME_ID,
     mode: 'ranked',
@@ -207,5 +207,181 @@ describe('gameStore multiplayer rating result', () => {
     expect(await useGameStore.getState().makeMove('e2', 'e4')).toBe(true);
     const move = calls.find(([u]) => u.endsWith('/move'))!;
     expect(JSON.parse(String(move[1]!.body))).toEqual({ from: 'e2', to: 'e4', rttMs: 140 });
+  });
+});
+
+describe('gameStore multiplayer clock and timeouts', () => {
+  const LAST_MOVE = '2026-12-11T12:00:00.000Z';
+  const afterLastMove = (ms: number) => new Date(Date.parse(LAST_MOVE) + ms).toISOString();
+
+  type Route = (url: string, init?: RequestInit) => { status?: number; body: unknown } | undefined;
+  function routeFetch(route: Route, row: () => Record<string, any>) {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const hit = route(url, init);
+      if (hit) return new Response(JSON.stringify(hit.body), { status: hit.status ?? 200 });
+      if (url.endsWith('/heartbeat')) {
+        return new Response(JSON.stringify({ success: true, data: { status: 'in_progress' } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ game: row() }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useGameStore.setState(initialState, true);
+    realtimeHandler = null;
+  });
+
+  afterEach(() => {
+    useGameStore.getState().unsubscribeFromGame();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the row's clock, and drops it when leaving", async () => {
+    mockGameFetch(gameRow({ last_move_at: LAST_MOVE, turn: 'white' }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+    expect(useGameStore.getState().clock).toMatchObject({
+      initial_time_sec: 300,
+      white_time_ms: 300000,
+      last_move_at: LAST_MOVE,
+      turn: 'white',
+      status: 'in_progress',
+    });
+
+    realtimeHandler!({ new: gameRow({ white_time_ms: 290000, turn: 'black', last_move_at: afterLastMove(10_000) }) });
+    expect(useGameStore.getState().clock).toMatchObject({ white_time_ms: 290000, turn: 'black' });
+
+    useGameStore.getState().unsubscribeFromGame();
+    expect(useGameStore.getState().clock).toBeNull();
+  });
+
+  it('shows a game ended on the clock as a timeout, not a resignation', async () => {
+    mockGameFetch(gameRow({ last_move_at: LAST_MOVE, turn: 'white', white_time_ms: 5_000 }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, BLACK_ID);
+
+    realtimeHandler!({
+      new: gameRow({
+        last_move_at: LAST_MOVE,
+        turn: 'white',
+        white_time_ms: 5_000,
+        status: 'completed',
+        winner_id: BLACK_ID,
+        ended_at: afterLastMove(5_600),
+      }),
+    });
+    expect(useGameStore.getState().currentGame).toMatchObject({ status: 'finished', result: 'black-wins', endReason: 'timeout' });
+  });
+
+  it('still shows a resignation with time left as a resignation', async () => {
+    mockGameFetch(gameRow({ last_move_at: LAST_MOVE, turn: 'white' }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, BLACK_ID);
+
+    realtimeHandler!({
+      new: gameRow({ last_move_at: LAST_MOVE, turn: 'white', status: 'completed', winner_id: BLACK_ID, ended_at: afterLastMove(5_000) }),
+    });
+    expect(useGameStore.getState().currentGame?.endReason).toBe('resignation');
+  });
+
+  it('claims the timeout and applies the result without waiting for Realtime', async () => {
+    let row = gameRow({ last_move_at: LAST_MOVE, turn: 'black', black_time_ms: 1_000 });
+    const fetchMock = routeFetch((url) => {
+      if (url.endsWith('/claim-timeout')) {
+        row = { ...row, status: 'completed', winner_id: WHITE_ID, ended_at: afterLastMove(2_000) };
+        return { body: { success: true, data: { winnerId: WHITE_ID } } };
+      }
+    }, () => row);
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+
+    await useGameStore.getState().claimTimeout();
+
+    expect(fetchMock).toHaveBeenCalledWith(`/api/games/${GAME_ID}/claim-timeout`, expect.objectContaining({ method: 'POST' }));
+    expect(useGameStore.getState().currentGame).toMatchObject({ status: 'finished', result: 'white-wins', endReason: 'timeout' });
+    expect(useGameStore.getState().clock?.status).toBe('completed');
+  });
+
+  it('re-syncs the clock when a claim is refused, and sends one claim at a time', async () => {
+    let row = gameRow({ last_move_at: LAST_MOVE, turn: 'black' });
+    let claims = 0;
+    routeFetch((url) => {
+      if (url.endsWith('/claim-timeout')) {
+        claims++;
+        // The opponent's move landed first.
+        row = { ...row, turn: 'white', black_time_ms: 250000, last_move_at: afterLastMove(1_000) };
+        return { status: 409, body: { success: false, error: 'Opponent has not timed out' } };
+      }
+    }, () => row);
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+
+    await Promise.all([useGameStore.getState().claimTimeout(), useGameStore.getState().claimTimeout()]);
+
+    expect(claims).toBe(1);
+    expect(useGameStore.getState().currentGame?.status).toBe('active');
+    expect(useGameStore.getState().clock).toMatchObject({ turn: 'white', black_time_ms: 250000 });
+  });
+
+  it('shows a finished game as finished when opened, with how it ended', async () => {
+    mockGameFetch(
+      gameRow({ last_move_at: LAST_MOVE, turn: 'white', white_time_ms: 1_000, status: 'completed', winner_id: BLACK_ID, ended_at: afterLastMove(1_600) })
+    );
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+    expect(useGameStore.getState().currentGame).toMatchObject({ status: 'finished', result: 'black-wins', endReason: 'timeout' });
+  });
+
+  it('does not claim once the game is over', async () => {
+    const fetchMock = routeFetch(() => undefined, () => gameRow({ status: 'completed', winner_id: WHITE_ID }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+    await useGameStore.getState().claimTimeout();
+    expect(fetchMock).not.toHaveBeenCalledWith(`/api/games/${GAME_ID}/claim-timeout`, expect.anything());
+  });
+
+  it('takes the new clock from the move response', async () => {
+    routeFetch((url) => {
+      if (url.endsWith('/move')) {
+        return {
+          body: {
+            success: true,
+            data: { turn: 'black', clock: { white_time_ms: 291000, black_time_ms: 300000, last_move_at: afterLastMove(9_000) } },
+          },
+        };
+      }
+    }, () => gameRow({ last_move_at: LAST_MOVE, turn: 'white' }));
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+
+    expect(await useGameStore.getState().makeMove('e2', 'e4')).toBe(true);
+    expect(useGameStore.getState().clock).toMatchObject({
+      white_time_ms: 291000,
+      turn: 'black',
+      last_move_at: afterLastMove(9_000),
+      status: 'in_progress',
+    });
+  });
+
+  it('picks up the real game state when a move is refused because my time ran out', async () => {
+    let row = gameRow({ last_move_at: LAST_MOVE, turn: 'white', white_time_ms: 1_000 });
+    routeFetch((url) => {
+      if (url.endsWith('/move')) {
+        row = { ...row, status: 'completed', winner_id: BLACK_ID, ended_at: afterLastMove(1_300) };
+        return { status: 409, body: { success: false, error: 'Your time has expired' } };
+      }
+    }, () => row);
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+
+    expect(await useGameStore.getState().makeMove('e2', 'e4')).toBe(false);
+    expect(useGameStore.getState().currentGame).toMatchObject({ status: 'finished', result: 'black-wins', endReason: 'timeout' });
+  });
+
+  it("estimates the server's clock offset from the heartbeat", async () => {
+    vi.setSystemTime(Date.parse('2026-12-11T12:00:00.000Z'));
+    routeFetch((url) => {
+      if (url.endsWith('/heartbeat')) {
+        return { body: { success: true, data: { status: 'in_progress' }, timestamp: Date.now() + 3_000 } };
+      }
+    }, () => gameRow());
+    await useGameStore.getState().initializeMultiplayerGame(GAME_ID, WHITE_ID);
+    // waitFor steps the fake clock while the request is "in flight".
+    await vi.waitFor(() => expect(Math.abs(useGameStore.getState().serverOffsetMs - 3_000)).toBeLessThanOrEqual(50));
   });
 });

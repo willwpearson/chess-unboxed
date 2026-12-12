@@ -173,6 +173,17 @@ describe('POST /api/games/[gameId]/move', () => {
       expect(storedWhiteTime()).toBeLessThanOrEqual(2100);
     });
 
+    it('returns the new clock so the mover can re-sync', async () => {
+      supabaseAdminMock.queueResults([ok(timedRow(100)), ok(null)]);
+      const res = await POST(postRequest({ from: 'e2', to: 'e4' }, token()), params());
+      const { data } = await res.json();
+      expect(data.clock).toEqual({
+        white_time_ms: storedWhiteTime(),
+        black_time_ms: 60_000,
+        last_move_at: supabaseAdminMock.from.mock.results[1].value.update.mock.calls[0][0].last_move_at,
+      });
+    });
+
     it('caps the credit, so a huge reported round trip cannot save a fallen flag', async () => {
       supabaseAdminMock.queueResults([ok(timedRow(2000)), ok(null)]);
       const res = await POST(postRequest({ from: 'e2', to: 'e4', rttMs: 60_000 }, token()), params());

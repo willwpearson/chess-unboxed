@@ -5,7 +5,7 @@ import { applyRankedResult } from '@/lib/server/applyGameResult';
 import type { PieceColor } from '@/types/game';
 import { createLogger } from '@/lib/logger';
 import { gameLogContext } from '@/lib/server/gameLogContext';
-import { readClock } from '@/lib/server/gameClock';
+import { readClock } from '@/lib/gameClock';
 import { LAG_CREDIT_CAP_MS } from '@/lib/lagCompensation';
 
 const log = createLogger('api/games/[gameId]/claim-timeout');

@@ -7,7 +7,7 @@ import { applyRankedResult } from '@/lib/server/applyGameResult';
 import type { PieceColor } from '@/types/game';
 import { createLogger } from '@/lib/logger';
 import { gameLogContext } from '@/lib/server/gameLogContext';
-import { readClock } from '@/lib/server/gameClock';
+import { readClock } from '@/lib/gameClock';
 import { lagCreditMs } from '@/lib/lagCompensation';
 
 const log = createLogger('api/games/[gameId]/move');
@@ -167,6 +167,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       gameEnd: result.gameEnd,
       turn: nextTurn,
       fen: update.fen,
+      // The new clock, so the mover's view can re-sync without waiting for
+      // Realtime (which dev mode doesn't have).
+      clock: {
+        white_time_ms: update.white_time_ms ?? game.white_time_ms ?? null,
+        black_time_ms: update.black_time_ms ?? game.black_time_ms ?? null,
+        last_move_at: update.last_move_at,
+      },
     },
     timestamp: now,
   });
